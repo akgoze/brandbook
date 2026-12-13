@@ -76,7 +76,7 @@ How areas are marked on a page and in an interface: frames, hairlines, corner de
 
 ### 07 Iconography
 
-- **Must:** the picked icon set (its source, pinned version, license and file list from `sets.json`, plus the weight or stroke width chosen) or the drawing rules if the brand draws its own (grid, stroke, corner, terminal); its stroke measured against the logo's; sizes in whole pixels; icons next to text; states; wrong use; Considered directions.
+- **Must:** the picked icon set (its source, pinned version, license and file list from `sets.json`, plus the weight or stroke width chosen) or the drawing rules if the brand draws its own, as numbers: canvas, stroke, cap and join, angles, corner radii, how strokes meet (joined, or a gap of a stated size) and the rule for inner corners (`standards.md`, section 14); `scripts/icon_check.py` run on the whole folder, new icons together with the existing ones; its stroke measured against the logo's; sizes in whole pixels; icons next to text; states; wrong use; Considered directions.
 - **Acceptance:** every icon in the book comes from the set at a stated size and stroke; the license on the page matches `sets.json`.
 
 ### 08 Motion
@@ -122,7 +122,7 @@ Charts and diagrams in the book carry sample data and say so on the figure (`SAM
 
 **Charts**
 
-- **Which chart, which job:** a table every chart in the book is chosen from. A workable default:
+- **Which chart, which job:** a table every chart in the book is chosen from. The table below is a starting proposal, not a rule: show it to the person with each form drawn in the brand's style, strike or change rows as they decide, and record each remaining restriction in `rules` (`standards.md`, section 12). A form the person wants (a donut, a pie) is drawn to the legibility rules of section 13, not refused:
 
   | Job | Use | Not |
   |---|---|---|
@@ -130,7 +130,7 @@ Charts and diagrams in the book carry sample data and say so on the figure (`SAM
   | Change over time, up to 12 periods | Columns from zero | A line with a marker on every point |
   | Change over time, more periods | A line, named at its end | Columns thinner than the gap between them |
   | Compare items | Horizontal bars, sorted, names on the left | Columns with turned labels |
-  | Part of a whole | One 100% bar of up to four parts; more parts, a table | A pie or a donut |
+  | Part of a whole | One 100% bar, a donut or a pie, as the person picks from drawn candidates; the same entity colors and part order in each; more than four or five parts, a table | A form picked by habit; parts in a different color or order than the same data elsewhere |
   | Make-up over time | Stacked columns, up to four segments, the highlighted series at the base | Five or more segments |
   | Two measures of different scale | Two charts side by side | Two y-axes on one chart |
   | Actual against plan | Actual filled, plan as a dashed outline, with a divider | One fill for both |
@@ -147,15 +147,15 @@ Charts and diagrams in the book carry sample data and say so on the figure (`SAM
 - **Anatomy,** shown as one annotated chart:
   - The **title is the message**, a statement in one line ("Bookings doubled in two years"), never a topic ("Bookings").
   - Below it, the unit and boundary in the label face (MILLIONS · BEFORE TAX · SAMPLE DATA).
-  - **Every value labeled,** at the end of its bar or line, in tabular figures, with one decimal rule per chart. Where every value is labeled, the y-axis and gridlines may go; where gridlines stay, three to five horizontal hairlines, no vertical ones.
+  - **Values the reader can read:** every value labeled at the end of its bar or line, in tabular figures, with one decimal rule per chart; or, where labels would crowd the plot, three to five horizontal hairlines and a labeled axis. A chart with neither is not finished, however good it looks.
   - **Years on the axis,** written in full (2025, not '25), periods as the brand writes them (Q1 2026), category labels level, never turned.
   - Columns and bars start at zero; the zero line is the strong line.
-  - Lines are named at their ends in their own color; a legend only where direct names cannot fit, above the plot, in slot order.
+  - Two or more series: a legend beside the plot, swatches in the marks' own fills and order (a gradient mark gets a gradient swatch). Lines may also be named at their ends.
   - A source line under every chart, in the label face. Sample data says SAMPLE DATA.
 - **Actual and plan:** actual values filled in the series color; plan or forecast values as a dashed outline in the same color, no fill; a vertical divider between the last actual and the first planned period, labeled ACTUAL and PLAN at its top; planned values labeled like actual ones. On a line chart, actual is solid and plan is dashed. The caption repeats what dashed means.
 - **Negatives:** a value below zero hangs below the zero line in its series color; its label carries a true minus sign (−0.3), never brackets, never a red bar alone. The zero line stays strong across the whole plot.
-- **Wrong use (at least six tiles):** a color outside the palette; a pie or donut; every bar in the accent; default chart styling (gray grid boxes, a value on every gridline, a legend away from the data); bars cut off above zero; two y-axes; a topic as the title; values without labels; years shortened; plan drawn like actual.
-- **Acceptance:** every chart in the book is chosen from the table, uses only palette slots, has a message title, a source line and every value labeled; `check/chart-palette.md` exists for each mode.
+- **Wrong use (at least six tiles):** a color outside the palette; a fill that reads as extra segments; a highlight that reads as another series; a legend that cannot be matched to the marks; every bar in the accent; default chart styling (gray grid boxes, a value on every gridline, a legend away from the data); bars cut off above zero; two y-axes; a topic as the title; values without labels; years shortened; plan drawn like actual.
+- **Acceptance:** every chart in the book is a form the person decided on, uses only palette slots, has a message title and a source line, and either every value labeled or gridlines with a labeled axis; a legend for two or more series; `scripts/chart_check.py` passes; `check/chart-palette.md` exists for each mode; every wrong-use tile points at a rule with an owner.
 
 **Diagrams**
 
@@ -177,13 +177,16 @@ Charts and diagrams in the book carry sample data and say so on the figure (`SAM
 
 - **Must:**
   - **The grid,** drawn over a real slide: the slide size in pixels (for example 1920 × 1080), margins, columns and gutters in whole pixels from the spacing scale, the title zone, the content zone and the footer (source line, logo, page number).
-  - **Layouts,** each shown whole, as a full slide: cover, section divider, KPI row, chart with note, table with note, diagram, team, quote, closing. One idea per slide; body text at a stated minimum size for the slide size; a stated word limit per layout.
+  - **Layouts,** each shown whole, as a full slide: cover, section divider, KPI row, chart with note, table with note, diagram, team, quote, closing. One idea per slide; a stated word limit per layout. The set is a start: content of a new kind gets its own layout, shown to the person first.
+  - **The slide type scale, in points** at the slide's real size, with the pixel value on the canvas beside each: the roles, the reading floor for running text and for labels, and every role under the floor with who decided it (`standards.md`, section 15). Every example slide in the book follows it.
   - **The slide logo, by deck type:**
 
     | Deck type | Cover and closing slides | Inner slides |
     |---|---|---|
-    | Content-dense deck read alone (sent as a PDF: a report, proposal or memo) | The full lockup | A compact logo (the short lockup or the mark, as the logo's Which-form table allows), in the footer |
-    | Lean presenter deck (shown by a speaker, few words per slide) | The full lockup | The logotype alone, in the footer |
+    | Content-dense deck read alone (sent as a PDF: a report, proposal or memo) | The full lockup | A compact logo (the short lockup or the mark, as the logo's Which-form table allows) |
+    | Lean presenter deck (shown by a speaker, few words per slide) | The full lockup | The logotype alone |
+
+    Where the inner-slide logo sits (top right on the section label's line, or in the footer) is the person's decision, shown as two drawn options; it is one position for the whole deck.
 
     The full lockup appears on cover and closing slides only. On inner slides the logo sits in one position at one whole pixel height on every slide, once per slide; section dividers follow the inner-slide rule of their deck. Only existing logo files are used: where the brand has no file for the form the rule names (for example no logotype without the mark), the inner slides use the nearest form the Which-form table allows, and the missing file goes into chapter 14 under Still needed. A lockup is never cropped, masked or retyped to make the missing form. The logo chapter's Which-form table points its presentation row here.
 - **Wrong use (at least six tiles):** the full lockup at the top of every slide; a logo in a different place or size from slide to slide; a lockup cropped to make a logotype; several ideas on one slide; a divider set in capitals in the middle of the slide; two highlights; an oversized quotation mark; a wall of small text.

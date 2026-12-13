@@ -42,6 +42,9 @@ python scripts/banned_words.py --brand brand.json guidelines.html
 python scripts/layout_check.py guidelines.html --widths 1280 1440 1920 --brand brand.json
 python scripts/system_check.py guidelines.html --tokens tokens.css --brand brand.json
 python scripts/claims_check.py guidelines.html --brand brand.json
+python scripts/rules_check.py brand.json guidelines.html --md check/rules.md
+python scripts/chart_check.py guidelines.html --brand brand.json --md check/charts.md
+python scripts/icon_check.py icons/ --md check/icons.md
 ```
 
 Mark example copy in the book's pages with `data-copy` so `claims_check.py` reads it; it reads every embedded mockup whole, menus and hidden panels included. Copy that is knowingly not yet published carries `data-placeholder` and a visible PLACEHOLDER label. A value used outside the system on purpose (a wrong-use demo, a reproduced third-party page) sits inside `data-off-system`.
@@ -51,6 +54,19 @@ Before delivery, audit the finished book with Mode 2 and build the audit PDF. De
 Write each report to `check/`. A failing check is fixed before showing work, unless the fix would change wording or a brand decision; then stop and ask, and list it in the report as open.
 
 Also look at the pages yourself: render each changed page to PNG and view it. Checks measure geometry; they do not see that a crop reads as an accident or that a caption contradicts its figure.
+
+## A deck exported from the book
+
+When the person asks for a deck built with the book, design it on the canvas first (HTML slides at the slide size the book states), get it approved, then export. After every export:
+
+```bash
+python scripts/deck_compare.py deck.pptx --canvas canvas/ --texts texts.json --out check/deck \
+    --min-pt 12 --label-pt 10 --label-font "<label face>" --allow-pt <source and footer sizes> --exempt <slides exempt by decision>
+```
+
+`canvas/` holds one image per approved slide; `texts.json` one list of paragraphs per slide. Read the report, then open the side-by-side images of the slides that differ most. Three things to settle before sending: every font the file needs is delivered with it (as installable files whose internal names match the names the file asks for); every picture-only slide is intended; the share of text under the floor is what the person decided. Say in the delivery message which program drew the comparison and whether the file was opened in PowerPoint.
+
+When the person edits the exported file and sends it back, read what they changed (sizes, positions, widths) from the file itself before changing anything: their edits are directions.
 
 ## Rounds and reporting
 

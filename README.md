@@ -24,7 +24,8 @@ brandbook/
 ├── SKILL.md                     the workflow for both modes
 ├── references/
 │   ├── standards.md             the shared standard: logo sizes, header, composition rules,
-│   │                            wrong use, tables, contrast, motion, claims, imagery
+│   │                            wrong use, tables, contrast, motion, claims, imagery,
+│   │                            where a rule comes from, charts, icons, slides and exported decks
 │   ├── build/intake.md          what to collect and measure before building
 │   ├── build/chapters.md        the 14 chapters, each with what it must contain and how it is accepted
 │   ├── build/imagery.md         direction options for icons, illustration and photography; generated examples,
@@ -43,6 +44,10 @@ brandbook/
 │   ├── pdf_pages.py             splits a delivered PDF into page images and text
 │   ├── system_check.py          every rendered size, weight, spacing, duration and color against the tokens
 │   ├── claims_check.py          every figure and status in example copy and mockups against what is published
+│   ├── rules_check.py           every ban and limit the book prints has an owner; proposals are shown as proposals
+│   ├── chart_check.py           every chart draws data and nothing that only looks like data; legends match the marks
+│   ├── icon_check.py            the icon folder is one family: canvas, stroke, angles, radii, joints
+│   ├── deck_compare.py          an exported .pptx against the approved slides: text, fonts, render, sizes in points
 │   ├── audit_pdf.py             the audit as one PDF: every finding beside its page, the problem outlined
 │   ├── share_package.py         zips the HTML book with every file it uses, then opens it to prove nothing is missing
 │   ├── direction_board.py       one options board: the same icons from three open sets, illustration samples, photo directions
@@ -102,6 +107,10 @@ python scripts/layout_check.py guidelines.html --widths 1280 1440 1920
 python scripts/pdf_pages.py guideline.pdf --out audit/pages
 python scripts/system_check.py guidelines.html --tokens tokens.css --brand brand.json
 python scripts/claims_check.py guidelines.html --brand brand.json
+python scripts/rules_check.py brand.json guidelines.html
+python scripts/chart_check.py guidelines.html --brand brand.json
+python scripts/icon_check.py icons/ --canvas 24 --stroke 2 --angles 0 45 90
+python scripts/deck_compare.py deck.pptx --canvas canvas/ --texts texts.json --min-pt 12 --label-pt 10 --label-font "<label face>"
 python scripts/audit_pdf.py audit/ --out audit.pdf
 python scripts/share_package.py guidelines.html --out guidelines-share.zip
 python scripts/direction_board.py icons --out options/icons --sets lucide phosphor:bold tabler:1.5
@@ -111,9 +120,19 @@ python scripts/image_gen.py run imagery/jobs.json --out imagery/generated --yes
 python scripts/place_logo.py scene.png logo/source/lockup.svg --corners "x1,y1 x2,y2 x3,y3 x4,y4" --out mockup.png
 ```
 
+## What changed in v1.4
+
+The skill's own defaults used to be printed as rules. Now a restriction is a rule only when it has an owner.
+
+- **Rules have a source.** Every ban and limit is recorded in `brand.json` under `rules` as decided, measured, from a source, or proposed. Proposals are shown as options; only the rest are printed as rules or wrong-use tiles. No form is banned by default (a donut or a pie included): the person picks from drawn candidates.
+- **Charts are checked for what a reader would misread:** a gradient that looks like segments, a highlight that looks like another series, a legend that cannot be matched, colors too close to tell apart.
+- **Icons are checked as a family:** one canvas, stroke, angle set, radius set and joint rule, read from the files.
+- **Slide type is set in points** at the slide's real size, with a reading floor and recorded exceptions.
+- **An exported deck is compared** with the approved slides: text, fonts, render differences, and text under the floor.
+
 ## What it does not do
 
-It does not design a logo, ask an image model to draw one, judge a brand strategy, or invent claims. When something cannot be verified, it says so.
+It does not design a logo, ask an image model to draw one, judge a brand strategy, invent claims, or print general design advice as a brand's rule. When something cannot be verified, it says so.
 
 ## License
 

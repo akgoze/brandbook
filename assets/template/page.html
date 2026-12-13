@@ -29,7 +29,8 @@
   <footer class="page-foot"><span>[Brand] guidelines</span><span>v1.0</span></footer>
 </section>
 
-<!-- A wrong-use page: equal tiles, two-line captions, Guide red only here. -->
+<!-- A wrong-use page: equal tiles, two-line captions, Guide red only here. Every tile names its rule in brand.json
+     (rules[].id) with data-rule; a rule whose source is "proposed" never gets a tile. -->
 <section class="page wrong" data-page="02.9">
   <header class="page-head"><span class="tag">02 Logo · wrong use</span><span>Logo</span></header>
   <div class="text">
@@ -38,12 +39,12 @@
   </div>
   <div class="zone" data-zone="tiles">
     <div class="tiles" data-figure style="--cols:3">
-      <div class="tile"><div class="art"><!-- real example --></div><p>× Stretched</p><p>Instead: scale both sides together</p></div>
-      <div class="tile"><div class="art"></div><p>× Recolored</p><p>Instead: use a color version from the files</p></div>
-      <div class="tile"><div class="art"></div><p>× Outlined</p><p>Instead: use the solid one-color file</p></div>
-      <div class="tile"><div class="art"></div><p>× Rotated</p><p>Instead: keep it level</p></div>
-      <div class="tile"><div class="art"></div><p>× Effects added</p><p>Instead: place it flat</p></div>
-      <div class="tile"><div class="art"></div><p>× On a busy photo</p><p>Instead: use a calm area or the dark ground</p></div>
+      <div class="tile" data-rule="logo.proportions"><div class="art"><!-- real example --></div><p>× Stretched</p><p>Instead: scale both sides together</p></div>
+      <div class="tile" data-rule="logo.colors"><div class="art"></div><p>× Recolored</p><p>Instead: use a color version from the files</p></div>
+      <div class="tile" data-rule="logo.solid"><div class="art"></div><p>× Outlined</p><p>Instead: use the solid one-color file</p></div>
+      <div class="tile" data-rule="logo.level"><div class="art"></div><p>× Rotated</p><p>Instead: keep it level</p></div>
+      <div class="tile" data-rule="logo.flat"><div class="art"></div><p>× Effects added</p><p>Instead: place it flat</p></div>
+      <div class="tile" data-rule="logo.ground"><div class="art"></div><p>× On a busy photo</p><p>Instead: use a calm area or the dark ground</p></div>
     </div>
   </div>
   <footer class="page-foot"><span>[Brand] guidelines</span><span>v1.0</span></footer>

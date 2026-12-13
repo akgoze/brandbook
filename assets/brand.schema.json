@@ -770,6 +770,50 @@
           }
         }
       }
+    },
+    "rules": {
+      "type": "array",
+      "description": "Every restriction the book prints, with where it comes from. Only decided, measured and source entries are rules; proposed entries are shown as proposals or not at all. Checked by scripts/rules_check.py.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "rule",
+          "source"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable id, for example charts.two-axes; wrong-use tiles point at it with data-rule."
+          },
+          "rule": {
+            "type": "string"
+          },
+          "chapter": {
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "decided",
+              "measured",
+              "source",
+              "proposed"
+            ]
+          },
+          "by": {
+            "type": "string",
+            "description": "Who decided it (name or role). Required when source is decided."
+          },
+          "date": {
+            "type": "string",
+            "description": "YYYY-MM-DD. Required when source is decided."
+          },
+          "evidence": {
+            "type": "string",
+            "description": "The check report, file or document page. Required when source is measured or source."
+          }
+        }
+      }
     }
   },
   "$defs": {

@@ -2,7 +2,7 @@
 
 The reference standard for both modes: in Build, the book is made to meet it; in Audit, the delivered book is compared against it. Each standard names the failure it prevents, so it can be adapted to a brand without losing its point.
 
-Contents: 1 Logo sizes · 2 Header standard · 3 Composition rules · 4 Wrong-use template · 5 Tables · 6 Contrast · 7 Motion tokens and rules · 8 Separators · 9 Claims · 10 Stock and generated imagery · 11 Spelling and punctuation
+Contents: 1 Logo sizes · 2 Header standard · 3 Composition rules · 4 Wrong-use template · 5 Tables · 6 Contrast · 7 Motion tokens and rules · 8 Separators · 9 Claims · 10 Stock and generated imagery · 11 Spelling and punctuation · 12 Where a rule comes from · 13 Charts · 14 Icons · 15 Slides and exported decks
 
 ---
 
@@ -118,3 +118,55 @@ Generated motion starts only from the brand's own product render or photo, shows
 - One spelling convention for the whole book (for example American English), stated in the Voice chapter.
 - No em dashes in the book's copy unless the brand's voice uses them; prefer a period, a colon or a comma.
 - Typographic quotes and apostrophes in display copy; straight quotes in code.
+
+## 12. Where a rule comes from
+
+Every restriction the book prints is recorded in `brand.json` under `rules`, with one of four sources:
+
+| Source | Meaning | Needs |
+|---|---|---|
+| `decided` | The person who owns the brand said so | who, and the date |
+| `measured` | A check or a measurement forces it (two colors that cannot be told apart, a size under the minimum) | the report or file |
+| `source` | A document the brand supplied states it (the strategy, the logo designer's sheet) | the document and page |
+| `proposed` | This skill's default, or your own suggestion | nothing; it is not a rule yet |
+
+- A `proposed` entry is printed only inside an element marked `data-proposed`, under a visible PROPOSAL label, or not at all. It never appears as a wrong-use tile.
+- Every wrong-use tile carries `data-rule="<id>"` pointing at a `decided`, `measured` or `source` entry.
+- The tables of defaults in `build/chapters.md` (which chart for which job, where the logo sits on a slide, how many series) are starting proposals. Show them, let the person strike or change rows, and record what is left.
+- `scripts/rules_check.py brand.json guidelines.html` checks all of this.
+- **Failure it prevents:** a book that forbids something its owner wants (a donut chart, a legend, a logo at the top of a slide). The owner overrules the page, and from then on every other rule in the book is read as an opinion.
+
+## 13. Charts
+
+The style of a chart is the brand's decision. That it can be read is not negotiable. Both are required; neither is traded for the other.
+
+- **Which forms the brand uses** (bars, lines, a 100% bar, a donut, a pie) is decided by showing each candidate in the brand's style with the same sample data, never by a general rule. Where two forms can show the same data, both keep the same entity colors and the same order of parts.
+- **Color means data.** One series, one color; the same entity keeps its color on every chart of a page or deck; a filter never repaints the series that remain.
+- **A fill may not look like more data.** A gradient inside a mark stays within a small lightness range (state it; `chart_check.py` measures it), so one bar is never read as several segments. A highlight, glow or cap on a mark that could be read as another series or a target line is removed or drawn so it cannot be.
+- **Separations are stated.** Whether segments are divided by a gap, by a line in the ground color or by nothing is one decision for the whole book, recorded once. No strokes appear that the decision does not name.
+- **A legend the reader can match.** With two or more series there is a legend beside the plot, its swatches in the marks' own fills and in the marks' order. Two series whose colors are close for normal or color-deficient vision never sit side by side: `chart_palette.py` gives the distance, and the chart takes fewer series or different slots.
+- **Readable values.** Either every value is labeled, or the plot carries horizontal gridlines and a labeled axis. A styled chart with neither is decoration.
+- **Marks carry their attributes in the SVG** (`data-chart`, `data-mark`, `data-legend-for`, `data-grid`, `data-decor`), so `scripts/chart_check.py guidelines.html --brand brand.json` can check fills, entity colors, legends, palette membership and decoration.
+- **Failure it prevents:** a chart that looks designed and cannot be read, and its opposite, a chart that reads and looks like a spreadsheet default.
+
+## 14. Icons
+
+An icon set is a family when a few numbers draw every icon. The book states those numbers, and `scripts/icon_check.py` reads them back out of the files.
+
+- One canvas, one stroke width, one cap and join, a stated set of angles, a stated set of corner radii.
+- Where strokes meet, one rule: fully joined, or a clear gap of a stated size. Where a joint is cut out with a mask, the cut's radius is stated too.
+- Inner and outer corners follow one stated rule (the same radius, or inner equals outer minus the stroke).
+- A new icon is checked together with the existing ones before it is shown; official icon files are checked as delivered and never redrawn. A difference found in the official files is a finding for their designer, listed under open items.
+- An icon's size beside text is stated as a rule in the text's own terms (for example the height of the lines it sits beside, rounded to an even pixel, with a floor), not as one fixed number.
+- **Failure it prevents:** an icon that is "close" (a slightly rounder corner, a thinner stroke, a joint that almost closes), which the owner sees at once and a reviewer who only looks cannot name.
+
+## 15. Slides and exported decks
+
+- **Type is set in points at the slide's real size.** State the slide size in inches and pixels and the conversion between them. State the reading floor (for running text and for labels), and list every role under it with who decided it. A scale drawn only in pixels is not a slide scale.
+- **The layout follows the content.** The book's layouts are a starting set. Content of a new kind gets its own layout, shown to the person before it is used; it is never forced into the nearest existing one, and nothing is added to a slide that its source does not say.
+- **An image and the text beside it share their top and bottom edges;** text columns stay narrow and grow downward.
+- **The logo on slides** (which form, where, on which slides) is a table the person decides per deck type; see `build/chapters.md`.
+- **An approved example is used as approved.** The cover the book shows is the cover a deck gets.
+- **Export is checked, not assumed.** After exporting to PowerPoint run `scripts/deck_compare.py deck.pptx --canvas <images of the approved slides> --texts <paragraphs> --min-pt <floor>`. It fails on missing text, on slides that are one picture, on slides that differ from the design, and on text under the floor outside the slides exempt by decision. Report which fonts the file needs and whether they are installed, and say that the comparison render is LibreOffice's unless the file was opened in PowerPoint.
+- Things PowerPoint does differently and the book should say: it cannot switch on tabular figures, so columns of figures are right-aligned, not left-aligned to a tab; a slide number is a field (4, not 04); text with letter spacing and transparency can be clipped by other renderers, so near-opaque text is written opaque.
+- **Failure it prevents:** a deck whose text was sized on a web canvas and reads as footnotes in the room; an export nobody compared, with a wrapped header or a clipped label on slide 16.
