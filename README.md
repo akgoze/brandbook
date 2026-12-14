@@ -45,6 +45,7 @@ brandbook/
 │   ├── system_check.py          every rendered size, weight, spacing, duration and color against the tokens; one version; one kind per custom property
 │   ├── claims_check.py          every figure and status in example copy and mockups against what is published
 │   ├── rules_check.py           every ban and limit the book prints has an owner; proposals are shown as proposals
+│   ├── text_contrast.py         every rendered text against the ground it sits on, embedded pages included; never-text pairs
 │   ├── chart_check.py           every chart draws data and nothing that only looks like data; legends match the marks; recorded palette exceptions
 │   ├── icon_check.py            the icon folder is one family: canvas, stroke, angles, radii, joints
 │   ├── deck_compare.py          an exported .pptx against the approved slides: text, fonts, render, sizes in points
@@ -81,6 +82,10 @@ in Organization settings > Library > Plugins > Add plugins > Upload a file.
    "Build a brand guideline from the logo files in this folder."
    or "Audit the brand guideline our agency sent: guideline.pdf and the logo folder."
 
+**Or with the skills CLI,** for Claude Code, Cursor and the other coding agents the skills CLI supports:
+
+    npx skills add slnsenturk-cpu/brandbook
+
 Claude asks everything it needs in one message before it starts.
 
 **Optional: generated images.** To have example images generated, add an OpenAI or
@@ -110,6 +115,7 @@ python scripts/system_check.py guidelines.html --tokens tokens.css --brand brand
 python scripts/claims_check.py guidelines.html --brand brand.json
 python scripts/rules_check.py brand.json guidelines.html
 python scripts/chart_check.py guidelines.html --brand brand.json
+python scripts/text_contrast.py guidelines.html --brand brand.json --md check/contrast.md
 python scripts/icon_check.py icons/ --canvas 24 --stroke 2 --angles 0 45 90
 python scripts/deck_compare.py deck.pptx --canvas canvas/ --texts texts.json --min-pt 12 --label-pt 10 --label-font "<label face>"
 python scripts/audit_pdf.py audit/ --out audit.pdf
@@ -120,6 +126,15 @@ python scripts/image_gen.py plan imagery/jobs.json
 python scripts/image_gen.py run imagery/jobs.json --out imagery/generated --yes
 python scripts/place_logo.py scene.png logo/source/lockup.svg --corners "x1,y1 x2,y2 x3,y3 x4,y4" --out mockup.png
 ```
+
+## What changed in v1.4.3
+
+Three additions. Each would have caught a defect that was found by hand in a real book.
+
+- **Embedded pages are read.** A book embeds other pages (iframes with a local `src`: live specimens, tiles). `system_check.py` and `text_contrast.py` now read each embedded page once, at its own size (the iframe's layout size), and label what they find there "<embedding pages> > <file>". Iframes inside a wrong-use example or `data-off-system` stay skipped. One level deep: an iframe inside an embedded page is not followed. The shared code is `scripts/embedded.py`.
+- **`text_contrast.py` (new) measures rendered text.** Every text in the book and in its embedded pages is measured against its effective ground: the text color composed with the opacity of the element and every ancestor, over the layers under it down to the nearest opaque background. It fails under the floor in `brand.json` `color.contrast.text` and `color.contrast.largeText` (default 4.5:1 and 3:1; large is 24 px, or 18.66 px at weight 700), and when a pair in `color.never` (`{fg, bg, why}`) appears as text on that ground. Over an image, a gradient, a video or canvas, a background-clipped text or a blend mode it does not guess: the text is listed as "ground not measured". It is its own script and not part of `system_check.py`: system_check asks whether each value belongs to the token set, this asks whether two rendered values together can be read, with its own floor, its own grouping and its own "not measured" outcome, and it can be run alone after a color change.
+- **`rules_check.py` compares the record with the book.** (a) A recorded rule with a `page` whose text appears there only as the start of a longer sentence is reported as "the page says more than the record", with both sentences. (b) A token `brand.json` records with a value (a top-level `tokens` map, or any object whose `name` or `token` is a custom property name and holds `value`, `hex` or `px`) that a stylesheet of the book declares at the root with another value is reported with both values and both places. Nothing else is mapped: a palette `token` that is not a custom property name, a bare number without a unit, and declarations on other selectors or inside `@media` (scoped overrides such as a light mode) are skipped. `--tokens` adds tokens.css to the stylesheets read.
+- **Schema:** `brand.schema.json` documents `color.contrast`, `color.never`, the top-level `tokens` map and a rule's `page`.
 
 ## What changed in v1.4.2
 

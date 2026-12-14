@@ -1,0 +1,11 @@
+{
+  "name": "Example",
+  "motion": {"tokens": [{"name": "--quick", "value": "150ms"}]},
+  "spacing": {"tokens": [{"name": "--gutter", "value": "24px"}]},
+  "color": {"palette": [{"name": "Ink", "hex": "#111111", "token": "palette.ink"}]},
+  "tokens": {"--rule": "1px"},
+  "rules": [
+    {"id": "type.caps", "rule": "Headlines are never set in capitals.", "page": "2", "source": "decided", "by": "Brand owner", "date": "2026-01-10"},
+    {"id": "logo.min", "rule": "The logo is never smaller than 24 px.", "page": "3", "source": "decided", "by": "Brand owner", "date": "2026-01-10"}
+  ]
+}

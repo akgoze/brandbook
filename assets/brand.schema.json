@@ -225,6 +225,45 @@
             "type": "string"
           },
           "description": "tints of palette colors the book uses, as hex"
+        },
+        "contrast": {
+          "type": "object",
+          "description": "the book's text floor, read by text_contrast.py",
+          "properties": {
+            "text": {
+              "type": "number",
+              "default": 4.5
+            },
+            "largeText": {
+              "type": "number",
+              "default": 3,
+              "description": "24 px and up, or 18.66 px and up at weight 700"
+            }
+          }
+        },
+        "never": {
+          "type": "array",
+          "description": "pairs that are never text: a text in fg on the ground bg fails text_contrast.py whatever its ratio",
+          "items": {
+            "type": "object",
+            "required": [
+              "fg",
+              "bg"
+            ],
+            "properties": {
+              "fg": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "bg": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "why": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     },
@@ -342,6 +381,13 @@
             ]
           }
         }
+      }
+    },
+    "tokens": {
+      "type": "object",
+      "description": "custom properties and their values, e.g. {\"--space-1\": \"8px\"}; rules_check.py compares them with the book's root declarations",
+      "additionalProperties": {
+        "type": "string"
       }
     },
     "motion": {
@@ -852,6 +898,10 @@
           "evidence": {
             "type": "string",
             "description": "The check report, file or document page. Required when source is measured or source."
+          },
+          "page": {
+            "type": "string",
+            "description": "the data-page the rule is printed on; rules_check.py compares the printed sentence with the rule"
           }
         }
       }
