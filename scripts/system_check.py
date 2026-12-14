@@ -22,7 +22,8 @@ The book's text often says what a value is (hairline 16%, body 14 px). The page
 then uses something else. This check finds those by measuring what renders,
 not what the text claims. A value used on purpose outside the system (a demo of
 a wrong use, a reproduced third-party page) sits inside an element marked
-data-off-system and is skipped.
+data-off-system and is skipped; so is everything inside a wrong-use tile
+(.tile.wrong or [data-wrong]), the same tiles rules_check.py reads.
 
 Reports each value outside the system with how often it occurs and on which
 pages. Exit 1 if anything is outside the system.
@@ -35,11 +36,12 @@ JS = r"""
   let pages = [...document.querySelectorAll(sel)];
   if (!pages.length) pages = [document.body];
   const out = [];
+  let skipped = 0;
   const num = v => parseFloat(v);
   pages.forEach((page, i) => {
     const id = page.getAttribute('data-page') || page.id || String(i + 1);
     page.querySelectorAll('*').forEach(el => {
-      if (el.closest('[data-off-system]')) return;
+      if (el.closest('[data-off-system], [data-wrong], .tile.wrong')) { skipped++; return; }
       const r = el.getBoundingClientRect();
       if (!r.width || !r.height) return;
       const cs = getComputedStyle(el);
@@ -55,7 +57,7 @@ JS = r"""
       out.push(rec);
     });
   });
-  return out;
+  return {recs: out, skipped};
 }
 """
 
@@ -160,7 +162,8 @@ def main():
         pg = b.new_page(viewport={'width': 1440, 'height': 900})
         pg.goto('file://' + os.path.abspath(a.html), wait_until='load', timeout=180000)
         pg.wait_for_timeout(1500)
-        recs = pg.evaluate(JS, a.pages)
+        res = pg.evaluate(JS, a.pages)
+        recs, skipped = res['recs'], res['skipped']
         b.close()
 
     off = defaultdict(lambda: defaultdict(set))  # kind -> value -> pages
@@ -198,7 +201,8 @@ def main():
                 flag('duration not a motion token', f'{n:g}ms', page)
 
     print(f"system: {len(sizes)} sizes, {len(weights)} weights, {len(spacing)} spacing steps, "
-          f"{len(durations)} durations, {len(colors)} colors; {len(recs)} elements read")
+          f"{len(durations)} durations, {len(colors)} colors; {len(recs)} elements read"
+          + (f", {skipped} inside wrong-use tiles or data-off-system skipped" if skipped else ""))
     # a kind with no values in the system was not compared: say so, so it is never read as a pass
     src = (f'neither {a.brand} nor {a.tokens} holds' if a.brand and a.tokens else
            f'{a.brand or a.tokens} holds no' if (a.brand or a.tokens) else 'no --tokens or --brand given, so no')

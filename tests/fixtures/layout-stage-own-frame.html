@@ -1,0 +1,10 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Example stage with its own frame</title>
+<style>body{margin:0}section{width:800px;padding:40px;box-sizing:border-box}.wide{width:700px}
+.stage{width:500px;height:280px;margin:0 auto;background:#ddd}</style></head>
+<body>
+<!-- Page 1: the stage draws its own outline, centered in a wider parent: the space beside it is not a band.
+     Page 2: the same stage without its own frame: the parent is its frame, 100 px empty on each side. -->
+<section data-page="1"><div class="wide"><div class="stage" data-stage style="outline:1px solid #333"></div></div></section>
+<section data-page="2"><div class="wide"><div class="stage" data-stage></div></div></section>
+</body></html>

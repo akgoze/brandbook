@@ -1,0 +1,14 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Example wrong-use chart</title></head>
+<body>
+<!-- A good chart, and a wrong-use tile that shows a chart with an unmarked shape on purpose: only the first is checked. -->
+<svg viewBox="0 0 100 60" width="200" data-chart="good" data-series="1" data-ground="dark">
+  <rect x="10" y="20" width="20" height="40" fill="#336699" data-mark="sales"/>
+</svg>
+<div class="tile wrong" data-rule="charts.caps">
+  <svg viewBox="0 0 100 60" width="200" data-chart="capped" data-series="1" data-ground="dark">
+    <rect x="10" y="20" width="20" height="40" fill="#336699" data-mark="sales"/>
+    <rect x="10" y="18" width="20" height="2" fill="#FFFFFF"/>
+  </svg>
+</div>
+</body></html>

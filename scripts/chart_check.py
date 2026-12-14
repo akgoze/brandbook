@@ -25,13 +25,17 @@ Checks:
   entity   A series keeps one color within the chart (highlight and plan marks apart).
   legend   Two or more series: every series is named by a legend item or a direct name, a legend
            item's color equals its series' color, and no legend item names a series that is not drawn.
-  palette  With --brand: every series color is a slot of color.chart.<ground>.
+  palette  With --brand: every series color is a slot of color.chart.<ground> (or colour.chart). When
+           brand.json has no slots for a chart's ground, the script prints NOT CHECKED for the palette.
   vision   Two or more series: neighboring series stay apart for normal, protan, deutan and tritan
            vision (the same measure and thresholds as chart_palette.py; a warning needs direct names).
   decor    Every drawn shape says what it is. A shape with none of the attributes above fails, and so
            does a data-decor shape that touches a mark: a cap on a bar, a rule across a segment or a
            glow over a column reads as data. (Marks drawn as paths are checked by their end points
            only when they are rects, lines or circles; look at path charts yourself.)
+A chart inside a wrong-use tile (.tile.wrong, [data-wrong]) or in an element marked data-off-system
+shows a wrong use on purpose: it is counted as skipped, not checked.
+
 A check that reads nothing has not run. When no element carries data-chart the script reads no chart
 and exits 2 with the reason (how many <svg> elements the file holds without the attribute); it never
 reports 0 failures for charts it did not read.
@@ -113,7 +117,7 @@ class Charts(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.stack, self.charts, self.cur, self.grad, self.gid, self.legends = [], [], None, {}, None, []
-        self.svgs = 0
+        self.svgs, self.skipped = 0, 0
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
@@ -125,7 +129,10 @@ class Charts(HTMLParser):
             self.grad[self.gid] = []
         elif tag == 'stop' and self.gid:
             self.grad[self.gid].append(norm(a.get('stop-color') or style_of(a, 'stop-color') or '#000000'))
-        if 'data-chart' in a:
+        off = 'data-wrong' in a or 'data-off-system' in a or {'tile', 'wrong'} <= set((a.get('class') or '').split())
+        if 'data-chart' in a and (off or any(f.get('off') for f in self.stack)):
+            self.skipped += 1
+        elif 'data-chart' in a:
             self.cur = {'name': a['data-chart'] or f'chart {len(self.charts) + 1}', 'n': a.get('data-series'), 'ground': a.get('data-ground'),
                         'marks': [], 'decor': [], 'bare': [], 'legend': [], 'labels': set(), 'depth': len(self.stack), 'line': self.getpos()[0]}
             self.charts.append(self.cur)
@@ -147,7 +154,7 @@ class Charts(HTMLParser):
                 elif not any(k in a for k in ROLES):
                     self.cur['bare'].append({'line': self.getpos()[0], 'tag': tag})
         if tag not in VOID:
-            self.stack.append({'tag': tag, 'legend': a.get('data-legend')})
+            self.stack.append({'tag': tag, 'legend': a.get('data-legend'), 'off': off or any(f.get('off') for f in self.stack)})
 
     def handle_startendtag(self, tag, attrs):
         self.handle_starttag(tag, attrs)
@@ -174,7 +181,9 @@ def main():
     p = Charts()
     p.feed(open(a.html, encoding='utf-8').read())
     if not p.charts:
-        if p.svgs:
+        if p.skipped:
+            why = f'the {p.skipped} charts found are all wrong-use examples or marked data-off-system.'
+        elif p.svgs:
             why = (f'{p.svgs} <svg> elements in {a.html}, none carries data-chart. Tag each chart\'s <svg> with '
                    f'data-chart="<name>" (and data-series, data-ground) and its marks with data-mark.')
         else:
@@ -186,9 +195,10 @@ def main():
         sys.exit(2)
     slots = {}
     if a.brand:
-        ch = (json.load(open(a.brand, encoding='utf-8')).get('color') or {}).get('chart') or {}
+        bj = json.load(open(a.brand, encoding='utf-8'))
+        ch = (bj.get('color') or bj.get('colour') or {}).get('chart') or {}
         slots = {g: {norm(s['hex']) for s in v.get('slots', [])} for g, v in ch.items() if isinstance(v, dict)}
-    fails, warns = [], []
+    fails, warns, unchecked = [], [], set()
     for c in p.charts:
         c['legend'] += [it for name, it in p.legends if name == c['name']]
         tag = f'{c["name"]} (line {c["line"]})'
@@ -234,6 +244,8 @@ def main():
                         fails.append(f'{tag}: vision: "{s1}" and "{s2}" are {d:.1f} apart ({v}); they cannot sit side by side')
                     elif d < PASS_DE and not {s1, s2} <= c['labels']:
                         warns.append(f'{tag}: vision: "{s1}" and "{s2}" are {d:.1f} apart ({v}); both need a direct name')
+        if a.brand and not slots.get(c['ground'] or ''):
+            unchecked.add(c['ground'] or '(no data-ground)')
         if c['ground'] and slots.get(c['ground']):
             for s, f in first.items():
                 if f.startswith('#') and f not in slots[c['ground']]:
@@ -243,12 +255,16 @@ def main():
                 fails.append(f'{tag}: decor: a {d["tag"]} marked data-decor touches a mark (line {d["line"]}); it reads as data')
         for b in c['bare']:
             fails.append(f'{tag}: decor: a {b["tag"]} with no role (line {b["line"]}); mark it data-mark, data-axis, data-grid, data-leader or data-decor')
-    out = ['# Charts', '', f'{len(p.charts)} charts read.', '', '## Failures', ''] + ([f'- {f}' for f in fails] or ['None.']) + ['', '## Warnings', ''] + ([f'- {w}' for w in warns] or ['None.']) + ['']
+    notes = [f'NOT CHECKED: palette on {g}: brand.json has no color.chart.{g}.slots' for g in sorted(unchecked)]
+    if not a.brand:
+        notes.append('NOT CHECKED: palette: no --brand given')
+    head = f'{len(p.charts)} charts read' + (f'; {p.skipped} wrong-use or off-system charts skipped' if p.skipped else '') + '.'
+    out = ['# Charts', '', head, ''] + ([*notes, ''] if notes else []) + [ '## Failures', ''] + ([f'- {f}' for f in fails] or ['None.']) + ['', '## Warnings', ''] + ([f'- {w}' for w in warns] or ['None.']) + ['']
     text = '\n'.join(out)
     if a.md:
         open(a.md, 'w', encoding='utf-8').write(text)
     print(text)
-    print(f'{len(p.charts)} charts, {len(fails)} failures, {len(warns)} warnings')
+    print(f'{len(p.charts)} charts, {p.skipped} skipped, {len(fails)} failures, {len(warns)} warnings')
     sys.exit(1 if fails else 0)
 
 

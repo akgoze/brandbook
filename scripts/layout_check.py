@@ -13,7 +13,9 @@ Reads the data attributes the page template uses:
   data-callout="n" a numbered badge              rule 3: within 80 px of [data-target="n"]
   data-target="n"  what the badge points at
   data-stage       an embedded interface         rule 6: nothing cut, no blank band over 8 px inside its frame
-                   (its parent); space a sibling fills, such as a caption row under it, is not blank
+                   (its parent); space a sibling fills, such as a caption row under it, is not blank.
+                   A stage that draws its own frame (a border or an outline) has no blank band to
+                   measure: the space beside it is page space, not the inside of a frame
 Also: any element overflowing its page horizontally, and text overflowing its box. The overflow rule
 measures what is visible: an element clipped by an ancestor inside the page (overflow hidden or clip,
 a detail crop, a drawing cut by its frame) is not reported.
@@ -88,6 +90,10 @@ JS = r"""
       const frame = st.parentElement, s = r(st), f = r(frame);
       if (s.right > f.right + 1 || s.bottom > f.bottom + 1 || s.left < f.left - 1 || s.top < f.top - 1)
         fail(6, 'embedded interface is cut by its frame');
+      const cs = getComputedStyle(st), w = k => parseFloat(cs[k]) || 0;
+      const own = (cs.outlineStyle !== 'none' && w('outlineWidth') > 0) ||
+        ['Top', 'Right', 'Bottom', 'Left'].some(k => cs['border' + k + 'Style'] !== 'none' && w('border' + k + 'Width') > 0);
+      if (own) return;
       const sibs = [...frame.children].filter(c => c !== st).map(r).filter(b => b.width && b.height);
       const acrossX = b => b.right > s.left + 1 && b.left < s.right - 1;
       const acrossY = b => b.bottom > s.top + 1 && b.top < s.bottom - 1;

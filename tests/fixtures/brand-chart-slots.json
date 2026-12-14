@@ -1,0 +1,7 @@
+{
+  "name": "Example",
+  "colour": {
+    "palette": [{"name": "Ink", "hex": "#111111"}, {"name": "Blue", "hex": "#336699"}],
+    "chart": {"dark": {"ground": "#111111", "slots": [{"name": "Blue", "hex": "#336699"}]}}
+  }
+}

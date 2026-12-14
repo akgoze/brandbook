@@ -85,6 +85,20 @@ class ChartCheck(unittest.TestCase):
         self.assertIn('NOT RUN', r.stderr)
         self.assertIn('none carries data-chart', r.stderr)
 
+    def test_wrong_use_chart_is_skipped(self):
+        r = run('chart_check.py', os.path.join(FIX, 'charts-wrong-use.html'))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('1 charts read; 1 wrong-use or off-system charts skipped', r.stdout)
+
+    def test_palette_from_colour_key(self):
+        r = run('chart_check.py', os.path.join(FIX, 'charts-wrong-use.html'), '--brand', os.path.join(FIX, 'brand-chart-slots.json'))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn('NOT CHECKED', r.stdout)
+
+    def test_palette_not_checked_is_said(self):
+        r = run('chart_check.py', os.path.join(FIX, 'charts-wrong-use.html'), '--brand', os.path.join(FIX, 'brand-colour.json'))
+        self.assertIn('NOT CHECKED: palette on dark', r.stdout)
+
     def test_tagged_chart_is_read(self):
         r = run('chart_check.py', os.path.join(FIX, 'charts-tagged.html'))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -120,6 +134,13 @@ class LayoutCheck(unittest.TestCase):
         self.assertIn('blank band of 40 px at the bottom', r.stdout)
         self.assertIn('1 failures', r.stdout)
 
+    def test_stage_with_its_own_frame_has_no_band(self):
+        r = run('layout_check.py', os.path.join(FIX, 'layout-stage-own-frame.html'), '--widths', '1280')
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertNotIn('page 1 ', r.stdout)
+        self.assertIn('page 2 ', r.stdout)
+        self.assertIn('2 failures', r.stdout)
+
     def test_svg_named_by_its_class(self):
         r = run('layout_check.py', os.path.join(FIX, 'layout-overflow-svg.html'), '--widths', '1280')
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
@@ -134,6 +155,12 @@ class SystemCheck(unittest.TestCase):
                 '--tokens', os.path.join(FIX, 'tokens-no-sizes.css'))
         self.assertIn('NOT CHECKED: font sizes against a scale', r.stdout)
         self.assertIn('0 sizes', r.stdout)
+
+    def test_wrong_use_tile_is_skipped(self):
+        r = run('system_check.py', os.path.join(FIX, 'system-wrong-use.html'),
+                '--brand', os.path.join(FIX, 'brand-colour.json'))
+        self.assertIn('inside wrong-use tiles or data-off-system skipped', r.stdout)
+        self.assertNotIn('255, 0, 255', r.stdout)
 
 
 @unittest.skipUnless(HAVE_PW and HAVE_MD, 'playwright or markdown is not installed')
