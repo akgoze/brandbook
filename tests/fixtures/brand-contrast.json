@@ -1,0 +1,8 @@
+{
+  "name": "Example",
+  "color": {
+    "palette": [{"name": "Ink", "hex": "#111111"}, {"name": "Paper", "hex": "#FAFAFA"}, {"name": "Teal", "hex": "#2A9D8F"}],
+    "contrast": {"text": 4.5, "largeText": 3},
+    "never": [{"fg": "#2A9D8F", "bg": "#FAFAFA", "why": "Teal is a fill on Paper, never text."}]
+  }
+}

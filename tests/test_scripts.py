@@ -1,4 +1,4 @@
-"""Tests for the script fixes in v1.4.1 and v1.4.2, and for setup_check.py. Run from the repository root:
+"""Tests for the script fixes in v1.4.1, v1.4.2 and v1.4.3, and for setup_check.py. Run from the repository root:
 
   python -m unittest discover tests
 
@@ -257,6 +257,78 @@ class SystemGuards(unittest.TestCase):
         _, main, minor = sc.version_report(hits)
         self.assertEqual(main, '3.1')
         self.assertEqual(minor, {'3.0': ['3']})
+
+
+@unittest.skipUnless(HAVE_PW, 'playwright is not installed')
+class EmbeddedPages(unittest.TestCase):
+    def test_system_check_reads_embedded_page_once(self):
+        r = run('system_check.py', os.path.join(FIX, 'embed-defect.html'), '--tokens', os.path.join(FIX, 'tokens-embed.css'))
+        self.assertIn('1 embedded pages read, each once (embedded 2 times in all), 1 inside wrong-use examples or data-off-system skipped', r.stdout)
+        self.assertIn('13px', r.stdout)
+        self.assertIn('pages 3, 4 > embed/specimen-low.html', r.stdout)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+
+    def test_system_check_clean_embedded_page(self):
+        r = run('system_check.py', os.path.join(FIX, 'embed-clean.html'), '--tokens', os.path.join(FIX, 'tokens-embed.css'))
+        self.assertIn('1 embedded pages read', r.stdout)
+        self.assertIn('all values are in the system', r.stdout)
+
+    def test_contrast_reads_embedded_page(self):
+        r = run('text_contrast.py', os.path.join(FIX, 'embed-defect.html'))
+        self.assertIn('page 3, 4 > embed/specimen-low.html: floor: #111111 at 25% on #FAFAFA', r.stdout)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+
+    def test_contrast_clean_embedded_page(self):
+        r = run('text_contrast.py', os.path.join(FIX, 'embed-clean.html'))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('1 embedded pages read', r.stdout)
+
+
+@unittest.skipUnless(HAVE_PW, 'playwright is not installed')
+class TextContrast(unittest.TestCase):
+    def test_defects_are_found(self):
+        r = run('text_contrast.py', os.path.join(FIX, 'contrast-defect.html'), '--brand', os.path.join(FIX, 'brand-contrast.json'))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn('floor: #111111 at 40% on #FAFAFA (body): 2.60:1', r.stdout)
+        self.assertIn('never: #2A9D8F on #FAFAFA', r.stdout)
+        self.assertIn('page 1: gradient: 1 text', r.stdout)
+        self.assertIn('1 inside wrong-use examples or data-off-system skipped', r.stdout)
+        self.assertNotIn('#EEEEEE', r.stdout)
+
+    def test_clean_page_passes(self):
+        r = run('text_contrast.py', os.path.join(FIX, 'contrast-clean.html'), '--brand', os.path.join(FIX, 'brand-contrast.json'))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('2 texts read, 2 measured', r.stdout)
+
+    def test_no_text_is_not_run(self):
+        r = run('text_contrast.py', os.path.join(FIX, 'contrast-empty.html'))
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn('NOT RUN: no rendered text read', r.stderr)
+
+
+class RulesRecord(unittest.TestCase):
+    def test_page_says_more_and_token_differs(self):
+        r = run('rules_check.py', os.path.join(FIX, 'brand-record.json'), os.path.join(FIX, 'record-defect.html'))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn('type.caps: the page says more than the record (page 2). Record: "Headlines are never set in capitals." '
+                      'Page: "Headlines are never set in capitals, except in the masthead."', r.stdout)
+        self.assertIn('--quick: the record says 150ms (motion.tokens[0]), the book declares 200ms (record-defect.html <style>:3)', r.stdout)
+        self.assertNotIn('--gutter', r.stdout.split('## Proposals')[0])  # the @media override is not compared
+        self.assertNotIn('logo.min: the page says more', r.stdout)  # a second sentence is not an addition
+
+    def test_clean_record(self):
+        r = run('rules_check.py', os.path.join(FIX, 'brand-record.json'), os.path.join(FIX, 'record-clean.html'))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('tokens: 3 recorded with a value, 3 root declarations of them in the book compared', r.stdout)
+
+    def test_mapping(self):
+        import rules_check as rc
+        rec = rc.recorded_tokens({'tokens': {'--a': '1px'}, 'x': [{'name': '--b', 'hex': '#ABC'}, {'token': 'palette.c', 'hex': '#000000'},
+                                                                   {'name': '--d', 'value': 8}, {'name': '--e', 'px': 4}]})
+        self.assertEqual(sorted(rec), ['--a', '--b', '--e'])
+        self.assertEqual(rec['--e'][0], '4px')
+        self.assertEqual(rc.norm_value('#ABC'), '#aabbcc')
+        self.assertEqual([d[0] for d in rc.root_declarations(':root{--a:1px}.k{--a:2px}@media print{:root{--a:3px}}html{--b:0}')], ['--a', '--b'])
 
 
 @unittest.skipUnless(HAVE_PW and HAVE_MD, 'playwright or markdown is not installed')

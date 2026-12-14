@@ -64,7 +64,7 @@ One template for every wrong-use page in the book:
 ## 6. Contrast
 
 - Measure every pairing with `scripts/contrast.py`: WCAG 2 ratio and APCA Lc.
-- Text: WCAG 4.5:1 for body text, 3:1 for large text. APCA: about Lc 60 for medium-weight interface labels around 16 px, Lc 75 for body text.
+- Text: WCAG 4.5:1 for body text, 3:1 for large text, measured on the rendered page over the real ground (`scripts/text_contrast.py`), opacity included. APCA: about Lc 60 for medium-weight interface labels around 16 px, Lc 75 for body text.
 - Controls and boundaries: WCAG 3:1 against the ground, by fill or by edge.
 - Logo colors against their intended ground: 3:1 is the floor; below it is a finding for the logo designer.
 - Report both metrics. When they disagree (WCAG passes, APCA does not), show the person the pairing and let them decide; do not change a brand color on your own.

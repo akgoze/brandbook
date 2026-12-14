@@ -20,6 +20,10 @@ visible element on every page. Each value is compared with the system:
   durations       transition and animation durations: one of the duration tokens
   colors          text, background and border colors: a palette color, at any alpha
 
+Embedded pages (iframes with a local src: live specimens, tiles) are read too, each once at its own
+size (see embedded.py); a value found there is reported as "page N > <file>". Iframes inside a
+wrong-use example or data-off-system are skipped.
+
 A kind for which neither file holds a value is not compared, and the script prints NOT CHECKED with
 what is missing (font sizes are then checked for whole pixels only).
 
@@ -52,6 +56,9 @@ version, or a custom property is declared with two kinds.
 import argparse, json, os, re, sys
 from collections import defaultdict, Counter
 from html.parser import HTMLParser
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import embedded  # noqa: E402
 
 VERSION_IN = ('footer, header, [role="contentinfo"], [class*="foot"], [class*="folio"], [data-version], '
               '[data-separator], [class*="separator"], [class*="divider"]')
@@ -349,6 +356,20 @@ def main():
         pg.wait_for_timeout(1500)
         res = pg.evaluate(JS, [a.pages, a.version_in])
         recs, skipped, vhits = res['recs'], res['skipped'], res['versions']
+        embeds, e_off, e_remote = embedded.find(pg, a.pages)
+        embed_collisions = []
+        for e in embeds:
+            ep = embedded.open_page(b, e)
+            er = ep.evaluate(JS, ['body', ':not(*)'])  # the whole embedded page; versions are read from the book only
+            ep.close()
+            where = embedded.label(e)
+            for r in er['recs']:
+                r['page'] = where
+            recs += er['recs']
+            skipped += er['skipped']
+            for c in prop_collisions(css_sources(e['path'])):
+                c['in'] = where
+                embed_collisions.append(c)
         b.close()
 
     off = defaultdict(lambda: defaultdict(set))  # kind -> value -> pages
@@ -390,6 +411,8 @@ def main():
             if n is not None and durations and n not in durations:
                 flag('duration not a motion token', f'{n:g}ms', page)
 
+    if embeds or e_off or e_remote:
+        print(embedded.summary(embeds, e_off, e_remote))
     print(f"system: {len(sizes)} sizes, {len(weights)} weights, {len(spacing)} spacing steps, "
           f"{len(durations)} durations, {len(colors)} colors; {len(recs)} elements read"
           + (f", {skipped} inside wrong-use tiles or data-off-system skipped" if skipped else ""))
@@ -440,6 +463,13 @@ def main():
                 print(f"    {u['kind']:<8} {u['value']:<28} {u['where']}")
     else:
         print('\ncustom properties: no name declared with two kinds')
+    if embed_collisions:
+        print(f'\nin embedded pages, custom properties declared with two kinds: {len(embed_collisions)}')
+        for c in embed_collisions:
+            print(f"  {c['in']}: {c['name']}: {' and '.join(c['kinds'])}")
+            for u in c['uses'][:a.top]:
+                print(f"    {u['kind']:<8} {u['value']:<28} {u['where']}")
+    collisions = collisions + embed_collisions
     report['custom property collisions'] = collisions
 
     if a.json:
