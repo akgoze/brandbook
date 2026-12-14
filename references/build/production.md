@@ -47,7 +47,7 @@ python scripts/chart_check.py guidelines.html --brand brand.json --md check/char
 python scripts/icon_check.py icons/ --md check/icons.md
 ```
 
-Mark example copy in the book's pages with `data-copy` so `claims_check.py` reads it; it reads every embedded mockup whole, menus and hidden panels included. Copy that is knowingly not yet published carries `data-placeholder` and a visible PLACEHOLDER label. A value used outside the system on purpose (a wrong-use demo, a reproduced third-party page) sits inside `data-off-system`.
+Mark example copy in the book's pages with `data-copy` so `claims_check.py` reads it; it reads every embedded mockup whole, menus and hidden panels included. Copy that is knowingly not yet published carries `data-placeholder` and a visible PLACEHOLDER label. A value used outside the system on purpose (a wrong-use demo, a reproduced third-party page) sits inside `data-off-system`. A component measure kept outside the spacing scale is a named token in `tokens.css` (or listed in `brand.json` `spacing.componentTokens`); `system_check.py` lists those apart instead of failing them. It also fails when the cover, footers and separators state more than one version (`--version-in` names where else to read), and when a custom property name is declared as two kinds of value. A chart color decided outside the slots is recorded in `color.chart.<ground>.exceptions` with a name and a hex; `chart_check.py` then passes it and notes each use.
 
 Before delivery, audit the finished book with Mode 2 and build the audit PDF. Deliver only when no blocker or major is left open without the person's decision.
 

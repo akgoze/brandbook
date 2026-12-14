@@ -1,4 +1,4 @@
-"""Tests for the script fixes in v1.4.1. Run from the repository root:
+"""Tests for the script fixes in v1.4.1 and v1.4.2. Run from the repository root:
 
   python -m unittest discover tests
 
@@ -104,6 +104,18 @@ class ChartCheck(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn('1 charts read', r.stdout)
 
+    def test_recorded_exception_passes(self):
+        r = run('chart_check.py', os.path.join(FIX, 'charts-exception.html'), '--brand', os.path.join(FIX, 'brand-chart-exceptions.json'))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('Exception used: Orange #CC7722 (sample, page 7)', r.stdout)
+        self.assertIn('0 failures', r.stdout)
+
+    def test_unrecorded_color_still_fails(self):
+        r = run('chart_check.py', os.path.join(FIX, 'charts-exception.html'), '--brand', os.path.join(FIX, 'brand-chart-slots.json'))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn('entity: series "total" is drawn in 2 colors', r.stdout)
+        self.assertNotIn('Exception used', r.stdout)
+
 
 @unittest.skipUnless(HAVE_PW, 'playwright is not installed')
 class LayoutCheck(unittest.TestCase):
@@ -161,6 +173,62 @@ class SystemCheck(unittest.TestCase):
                 '--brand', os.path.join(FIX, 'brand-colour.json'))
         self.assertIn('inside wrong-use tiles or data-off-system skipped', r.stdout)
         self.assertNotIn('255, 0, 255', r.stdout)
+
+    def test_component_token_is_not_failed(self):
+        r = run('system_check.py', os.path.join(FIX, 'system-component.html'), '--tokens', os.path.join(FIX, 'tokens-component.css'),
+                '--brand', os.path.join(FIX, 'brand-component.json'))
+        self.assertIn('2 values match a component token (not failed)', r.stdout)
+        self.assertIn('20px  --tile-inset', r.stdout)
+        self.assertIn('10px  --chip-gap', r.stdout)
+        self.assertIn('spacing not on the scale: 1 values', r.stdout)
+        self.assertIn('13px', r.stdout)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+
+    def test_two_versions_fail(self):
+        r = run('system_check.py', os.path.join(FIX, 'system-versions.html'), '--tokens', os.path.join(FIX, 'tokens-component.css'))
+        self.assertIn('version: the book states 2 versions; most pages say 2.0 (3 pages)', r.stdout)
+        self.assertIn('1.9        pages 4', r.stdout)
+        self.assertNotIn('0.9', r.stdout)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+
+    def test_no_version_says_not_checked(self):
+        r = run('system_check.py', os.path.join(FIX, 'system-no-sizes.html'), '--tokens', os.path.join(FIX, 'tokens-no-sizes.css'))
+        self.assertIn('NOT CHECKED: version', r.stdout)
+
+    def test_custom_property_collision_fails(self):
+        r = run('system_check.py', os.path.join(FIX, 'system-collision.html'), '--tokens', os.path.join(FIX, 'tokens-collision.css'))
+        self.assertIn('custom properties declared with two kinds: 1', r.stdout)
+        self.assertIn('--marker: color and length', r.stdout)
+        self.assertIn('tokens-collision.css:2', r.stdout)
+        self.assertIn('system-collision.html <style>:5', r.stdout)
+        self.assertNotIn('--gap-x', r.stdout)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+
+
+class SystemGuards(unittest.TestCase):
+    """The parts of the two guards that need no browser."""
+
+    def test_kinds(self):
+        import system_check as sc
+        self.assertEqual(sc.kind_of('6px'), 'length')
+        self.assertEqual(sc.kind_of('#3366998C'), 'color')
+        self.assertEqual(sc.kind_of('rgba(0, 0, 0, .5)'), 'color')
+        self.assertEqual(sc.kind_of('240ms'), 'duration')
+        self.assertEqual(sc.kind_of('1.5'), 'number')
+        self.assertIsNone(sc.kind_of('var(--a)'))
+        self.assertIsNone(sc.kind_of('calc(var(--a) / 2)'))
+
+    def test_collisions_from_sources(self):
+        import system_check as sc
+        found = sc.prop_collisions([('a.css', ':root{--x:4px;--y:#fff}', 1), ('b.css', '.k{--x:red;--y:#000}', 1)])
+        self.assertEqual([c['name'] for c in found], ['--x'])
+
+    def test_version_minority(self):
+        import system_check as sc
+        hits = [{'page': p, 'version': v} for p, v in (('1', '3.1'), ('2', '3.1'), ('3', '3.0'), ('4', '3.1'))]
+        _, main, minor = sc.version_report(hits)
+        self.assertEqual(main, '3.1')
+        self.assertEqual(minor, {'3.0': ['3']})
 
 
 @unittest.skipUnless(HAVE_PW and HAVE_MD, 'playwright or markdown is not installed')

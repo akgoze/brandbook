@@ -2,7 +2,7 @@
 """Check that the book's own pages use only the values the system defines.
 
   system_check.py guidelines.html --tokens tokens.css [--brand brand.json]
-                  [--pages "[data-page], section.page"] [--json out.json]
+                  [--pages "[data-page], section.page"] [--version-in "<selector>"] [--json out.json]
 
 Renders the book in Chromium at 1440 px and reads the computed style of every
 visible element on every page. Each value is compared with the system:
@@ -11,7 +11,12 @@ visible element on every page. Each value is compared with the system:
                   (when given) or in tokens.css
   font-weight     one of the weights the type scale or tokens.css names
   spacing         padding, margin and gap values: on the spacing scale
-                  (--space-* tokens, or brand.json spacing.steps)
+                  (--space-* tokens, or brand.json spacing.steps). A value off the scale
+                  that equals a named component token (a custom property in tokens.css
+                  outside --space-* whose value is one px length, or a name listed in
+                  brand.json spacing.componentTokens) is reported on its own line,
+                  "N values match a component token", and does not fail: layout takes
+                  the steps, components keep their own measures as named tokens.
   durations       transition and animation durations: one of the duration tokens
   colors          text, background and border colors: a palette color, at any alpha
 
@@ -25,21 +30,62 @@ a wrong use, a reproduced third-party page) sits inside an element marked
 data-off-system and is skipped; so is everything inside a wrong-use tile
 (.tile.wrong or [data-wrong]), the same tiles rules_check.py reads.
 
+Two guards run in the same pass:
+
+  version         the book states one version. Version strings ("v1.2", "V1.2",
+                  "Version 1.2") are read from the first page (the cover), from
+                  footers and headers, and from separator pages (--version-in sets
+                  the selector). More than one distinct version fails, with the pages
+                  of the versions in the minority.
+  custom props    one name, one kind. Every custom property declared in tokens.css, in
+                  the stylesheets the book links and in its <style> blocks is
+                  classed as a length, color, duration or number. A name declared
+                  with two kinds (a 6px size and a color, say) fails: the later
+                  declaration wins wherever both apply, and the earlier use draws
+                  nothing. Values that hold var() or are of no clear kind are not
+                  compared.
+
 Reports each value outside the system with how often it occurs and on which
-pages. Exit 1 if anything is outside the system.
+pages. Exit 1 if anything is outside the system, the book states more than one
+version, or a custom property is declared with two kinds.
 """
 import argparse, json, os, re, sys
-from collections import defaultdict
+from collections import defaultdict, Counter
+from html.parser import HTMLParser
+
+VERSION_IN = ('footer, header, [role="contentinfo"], [class*="foot"], [class*="folio"], [data-version], '
+              '[data-separator], [class*="separator"], [class*="divider"]')
 
 JS = r"""
-(sel) => {
+([sel, vsel]) => {
   let pages = [...document.querySelectorAll(sel)];
   if (!pages.length) pages = [document.body];
   const out = [];
+  const versions = [];
   let skipped = 0;
   const num = v => parseFloat(v);
+  const vre = /\b(?:v|version)\s?(\d+(?:\.\d+)+)\b/gi;
+  const off = el => el.closest('[data-off-system], [data-wrong], .tile.wrong');
+  const textOf = root => {
+    const parts = [];
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = w.nextNode())) {
+      const p = n.parentElement;
+      if (!p || off(p) || p.closest('svg, script, style')) continue;
+      parts.push(n.textContent);
+    }
+    return parts.join(' ');
+  };
   pages.forEach((page, i) => {
     const id = page.getAttribute('data-page') || page.id || String(i + 1);
+    const roots = i === 0 ? [page] : [...(page.matches(vsel) ? [page] : []), ...page.querySelectorAll(vsel)];
+    const seen = new Set();
+    roots.forEach(r => {
+      if (seen.has(r) || [...seen].some(s => s.contains(r))) return;
+      seen.add(r);
+      for (const m of textOf(r).matchAll(vre)) versions.push({page: id, version: m[1], text: m[0]});
+    });
     page.querySelectorAll('*').forEach(el => {
       if (el.closest('[data-off-system], [data-wrong], .tile.wrong')) { skipped++; return; }
       const r = el.getBoundingClientRect();
@@ -57,7 +103,7 @@ JS = r"""
       out.push(rec);
     });
   });
-  return {recs: out, skipped};
+  return {recs: out, skipped, versions};
 }
 """
 
@@ -89,6 +135,141 @@ def hex_rgb(h):
     if len(h) == 3:
         h = ''.join(c * 2 for c in h)
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def custom_props(css):
+    """(name, value, line) for every custom property declared in a block of CSS."""
+    css = re.sub(r'/\*.*?\*/', lambda m: re.sub(r'[^\n]', ' ', m.group(0)), css, flags=re.S)
+    return [(m.group(1), m.group(2).strip(), css.count('\n', 0, m.start()) + 1)
+            for m in re.finditer(r'(?<![\w-])--([\w-]+)\s*:\s*([^;{}]+?)\s*(?:;|(?=}))', css)]
+
+
+def component_tokens(tokens_path, brand_path):
+    """px value -> names of the component tokens that hold it.
+
+    A component token is a custom property in tokens.css outside --space-* whose value is one px
+    length, or a name (or {name, value}) listed in brand.json spacing.componentTokens."""
+    out = defaultdict(set)
+    decl = {}
+    if tokens_path:
+        for name, val, _ in custom_props(open(tokens_path, encoding='utf-8').read()):
+            decl[name] = val
+            m = re.fullmatch(r'(-?[\d.]+)px', val)
+            if m and not name.startswith('space'):
+                out[round(abs(float(m.group(1))), 1)].add('--' + name)
+    if brand_path:
+        sp = json.load(open(brand_path, encoding='utf-8')).get('spacing', {})
+        for t in (sp.get('componentTokens') or []) if isinstance(sp, dict) else []:
+            name, val = (t, None) if isinstance(t, str) else (t.get('name'), t.get('value', t.get('px')))
+            if not name:
+                continue
+            name = name.lstrip('-')
+            val = decl.get(name) if val is None else str(val)
+            m = re.fullmatch(r'(-?[\d.]+)(?:px)?', (val or '').strip())
+            if m:
+                out[round(abs(float(m.group(1))), 1)].add('--' + name)
+    return out
+
+
+COLOR_WORDS = {'transparent', 'currentcolor', 'white', 'black', 'red', 'green', 'blue', 'gray', 'grey'}
+
+
+def kind_of(value):
+    """length, color, duration or number; None when the kind is not clear (var(), keywords, lists)."""
+    v = value.strip().lower().replace('!important', '').strip()
+    if 'var(' in v or not v:
+        return None
+    if re.fullmatch(r'#[0-9a-f]{3,4}|#[0-9a-f]{6}|#[0-9a-f]{8}', v) or v in COLOR_WORDS or \
+            re.fullmatch(r'(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\(.*\)', v):
+        return 'color'
+    if re.fullmatch(r'-?[\d.]+m?s', v):
+        return 'duration'
+    if re.fullmatch(r'-?[\d.]+(px|rem|em|pt|vw|vh|vmin|vmax|ch|ex|cm|mm|in|pc)', v) or \
+            re.fullmatch(r'calc\([^a-z]*(px|rem|em|pt)[^a-z]*\)', v):
+        return 'length'
+    if re.fullmatch(r'-?[\d.]+', v):
+        return 'number'
+    return None
+
+
+class _Css(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.links, self.blocks, self._in = [], [], None
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == 'link' and 'stylesheet' in (a.get('rel') or '').lower() and a.get('href'):
+            self.links.append(a['href'])
+        elif tag == 'style':
+            self._in = [self.getpos()[0], '']
+
+    def handle_data(self, data):
+        if self._in is not None:
+            self._in[1] += data
+
+    def handle_endtag(self, tag):
+        if tag == 'style' and self._in is not None:
+            self.blocks.append(tuple(self._in))
+            self._in = None
+
+
+def css_sources(html_path, tokens_path=None):
+    """(label, css, first line) for tokens.css, each local stylesheet the book links (and its
+    @imports), and each <style> block of the book."""
+    out, seen = [], set()
+
+    def add_file(path, label):
+        path = os.path.normpath(path)
+        if path in seen or not os.path.isfile(path):
+            return
+        seen.add(path)
+        css = open(path, encoding='utf-8').read()
+        out.append((label, css, 1))
+        for imp in re.findall(r'@import\s+(?:url\()?["\']?([^"\')\s;]+)', css):
+            if not re.match(r'[a-z]+:', imp):
+                add_file(os.path.join(os.path.dirname(path), imp), os.path.relpath(os.path.join(os.path.dirname(path), imp), base))
+
+    base = os.path.dirname(os.path.abspath(html_path))
+    if tokens_path:
+        add_file(os.path.abspath(tokens_path), os.path.basename(tokens_path))
+    p = _Css()
+    p.feed(open(html_path, encoding='utf-8').read())
+    for href in p.links:
+        if not re.match(r'[a-z]+:|//', href):
+            add_file(os.path.join(base, href.split('?')[0]), href.split('?')[0])
+    name = os.path.basename(html_path)
+    for i, (line, css) in enumerate(p.blocks):
+        out.append((f'{name} <style> {i + 1}' if len(p.blocks) > 1 else f'{name} <style>', css, line))
+    return out
+
+
+def prop_collisions(sources):
+    """Custom properties declared with values of two or more kinds: [{name, kinds, uses}]."""
+    uses = defaultdict(list)
+    for label, css, first in sources:
+        for name, val, line in custom_props(css):
+            k = kind_of(val)
+            if k:
+                uses[name].append({'where': f'{label}:{first + line - 1}', 'value': val, 'kind': k})
+    out = []
+    for name, us in sorted(uses.items()):
+        kinds = sorted({u['kind'] for u in us})
+        if len(kinds) > 1:
+            out.append({'name': '--' + name, 'kinds': kinds, 'uses': us})
+    return out
+
+
+def version_report(hits):
+    """hits: [{page, version}]. Returns (pages per version, the version most pages state, minority
+    versions with their pages); the minority is empty when the book states one version."""
+    pages = defaultdict(set)
+    for h in hits:
+        pages[h['version']].add(str(h['page']))
+    if not pages:
+        return pages, None, {}
+    main = max(pages, key=lambda v: (len(pages[v]), Counter(h['version'] for h in hits)[v]))
+    return pages, main, {v: sorted(ps, key=lambda x: (len(x), x)) for v, ps in pages.items() if v != main}
 
 
 def load_system(tokens_path, brand_path):
@@ -152,22 +333,28 @@ def main():
     ap.add_argument('--tokens')
     ap.add_argument('--brand')
     ap.add_argument('--pages', default='[data-page], section.page')
+    ap.add_argument('--version-in', default=VERSION_IN,
+                    help='where version strings are read, besides the first page (a CSS selector)')
     ap.add_argument('--json')
     ap.add_argument('--top', type=int, default=12, help='values to list per kind')
     a = ap.parse_args()
     sizes, weights, spacing, durations, colors = load_system(a.tokens, a.brand)
+    comps = component_tokens(a.tokens, a.brand)
+    collisions = prop_collisions(css_sources(a.html, a.tokens))
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
         b = p.chromium.launch()
         pg = b.new_page(viewport={'width': 1440, 'height': 900})
         pg.goto('file://' + os.path.abspath(a.html), wait_until='load', timeout=180000)
         pg.wait_for_timeout(1500)
-        res = pg.evaluate(JS, a.pages)
-        recs, skipped = res['recs'], res['skipped']
+        res = pg.evaluate(JS, [a.pages, a.version_in])
+        recs, skipped, vhits = res['recs'], res['skipped'], res['versions']
         b.close()
 
     off = defaultdict(lambda: defaultdict(set))  # kind -> value -> pages
     count = defaultdict(lambda: defaultdict(int))
+
+    comp_used = defaultdict(set)  # value -> pages, for spacing that equals a component token
 
     def flag(kind, value, page):
         off[kind][value].add(page)
@@ -194,7 +381,10 @@ def main():
         for v in r.get('sp', []):
             n = px(v)
             if n is not None and spacing and round(n, 1) not in spacing:
-                flag('spacing not on the scale', f'{n:g}px', page)
+                if round(n, 1) in comps:
+                    comp_used[round(n, 1)].add(page)
+                else:
+                    flag('spacing not on the scale', f'{n:g}px', page)
         for d in r.get('dur', []):
             n = ms(d)
             if n is not None and durations and n not in durations:
@@ -223,10 +413,39 @@ def main():
         for v, ps in items[:a.top]:
             pages = sorted(ps)
             print(f"  {v:<34} {count[kind][v]:>5} uses  pages {', '.join(pages[:8])}{' …' if len(pages) > 8 else ''}")
+    if comp_used:
+        print(f'\n{len(comp_used)} values match a component token (not failed):')
+        for v in sorted(comp_used):
+            pages = sorted(comp_used[v])
+            print(f"  {v:g}px  {', '.join(sorted(comps[v]))}  pages {', '.join(pages[:8])}{' …' if len(pages) > 8 else ''}")
+        report['spacing that matches a component token'] = [
+            {'value': f'{v:g}px', 'tokens': sorted(comps[v]), 'pages': sorted(comp_used[v])} for v in sorted(comp_used)]
+
+    vpages, vmain, vminor = version_report(vhits)
+    if not vpages:
+        print('\nNOT CHECKED: version: no version string on the first page or in ' + a.version_in)
+    elif vminor:
+        print(f'\nversion: the book states {len(vpages)} versions; most pages say {vmain} ({len(vpages[vmain])} pages)')
+        for v, ps in sorted(vminor.items()):
+            print(f"  {v:<10} pages {', '.join(ps)}")
+    else:
+        print(f'\nversion: one version, {vmain} ({len(vpages[vmain])} pages)')
+    report['version'] = {'versions': {v: sorted(ps) for v, ps in vpages.items()}, 'main': vmain, 'minority': vminor}
+
+    if collisions:
+        print(f'\ncustom properties declared with two kinds: {len(collisions)}')
+        for c in collisions:
+            print(f"  {c['name']}: {' and '.join(c['kinds'])}")
+            for u in c['uses'][:a.top]:
+                print(f"    {u['kind']:<8} {u['value']:<28} {u['where']}")
+    else:
+        print('\ncustom properties: no name declared with two kinds')
+    report['custom property collisions'] = collisions
+
     if a.json:
         json.dump(report, open(a.json, 'w'), indent=1)
     print(f'\n{total} values outside the system' if total else '\nall values are in the system')
-    sys.exit(1 if total else 0)
+    sys.exit(1 if total or vminor or collisions else 0)
 
 
 if __name__ == '__main__':

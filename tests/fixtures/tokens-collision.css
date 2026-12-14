@@ -1,0 +1,2 @@
+/* A size token whose name another stylesheet uses for a color. */
+:root{--space-1:8px;--marker:6px;--gap-x:8px;--ink:#111111}

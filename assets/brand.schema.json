@@ -303,6 +303,47 @@
         }
       }
     },
+    "spacing": {
+      "type": "object",
+      "description": "the spacing scale system_check.py compares padding, margin and gap with",
+      "properties": {
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "the scale in px"
+        },
+        "componentTokens": {
+          "type": "array",
+          "description": "component measures kept as named tokens outside the scale; a value equal to one is reported apart and does not fail. Custom properties in tokens.css outside --space-* with one px value count without being listed",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "a token name in tokens.css, e.g. --tile-inset"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "name",
+                  "value"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string",
+                    "description": "a px length, e.g. 20px"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
     "motion": {
       "type": "object",
       "properties": {
@@ -892,6 +933,36 @@
         "maxSeries": {
           "type": "integer",
           "description": "how many series a chart on this ground may take, from chart_palette.py"
+        },
+        "exceptions": {
+          "type": "array",
+          "description": "colors the brand allows in charts on this ground outside the slots, each a recorded decision; chart_check.py passes a mark in one of these colors and prints it as a note",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "hex"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "hex": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "use": {
+                "type": "string",
+                "description": "where the exception applies"
+              },
+              "decidedBy": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     }

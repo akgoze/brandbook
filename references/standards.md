@@ -146,7 +146,7 @@ The style of a chart is the brand's decision. That it can be read is not negotia
 - **Separations are stated.** Whether segments are divided by a gap, by a line in the ground color or by nothing is one decision for the whole book, recorded once. No strokes appear that the decision does not name.
 - **A legend the reader can match.** With two or more series there is a legend beside the plot, its swatches in the marks' own fills and in the marks' order. Two series whose colors are close for normal or color-deficient vision never sit side by side: `chart_palette.py` gives the distance, and the chart takes fewer series or different slots.
 - **Readable values.** Either every value is labeled, or the plot carries horizontal gridlines and a labeled axis. A styled chart with neither is decoration.
-- **Marks carry their attributes in the SVG** (`data-chart`, `data-mark`, `data-legend-for`, `data-grid`, `data-decor`), so `scripts/chart_check.py guidelines.html --brand brand.json` can check fills, entity colors, legends, palette membership and decoration.
+- **Marks carry their attributes in the SVG** (`data-chart`, `data-mark`, `data-legend-for`, `data-grid`, `data-decor`), so `scripts/chart_check.py guidelines.html --brand brand.json` can check fills, entity colors, legends, palette membership and decoration. A color allowed outside the slots on one ground is recorded as an exception (`color.chart.<ground>.exceptions`, with its name, hex and who decided it); the check passes it and prints each use.
 - **Failure it prevents:** a chart that looks designed and cannot be read, and its opposite, a chart that reads and looks like a spreadsheet default.
 
 ## 14. Icons

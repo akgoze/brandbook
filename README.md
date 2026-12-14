@@ -42,10 +42,10 @@ brandbook/
 │   ├── banned_words.py          words the brand never uses, and em dashes
 │   ├── layout_check.py          the composition rules on rendered pages (Playwright)
 │   ├── pdf_pages.py             splits a delivered PDF into page images and text
-│   ├── system_check.py          every rendered size, weight, spacing, duration and color against the tokens
+│   ├── system_check.py          every rendered size, weight, spacing, duration and color against the tokens; one version; one kind per custom property
 │   ├── claims_check.py          every figure and status in example copy and mockups against what is published
 │   ├── rules_check.py           every ban and limit the book prints has an owner; proposals are shown as proposals
-│   ├── chart_check.py           every chart draws data and nothing that only looks like data; legends match the marks
+│   ├── chart_check.py           every chart draws data and nothing that only looks like data; legends match the marks; recorded palette exceptions
 │   ├── icon_check.py            the icon folder is one family: canvas, stroke, angles, radii, joints
 │   ├── deck_compare.py          an exported .pptx against the approved slides: text, fonts, render, sizes in points
 │   ├── audit_pdf.py             the audit as one PDF: every finding beside its page, the problem outlined
@@ -120,6 +120,16 @@ python scripts/image_gen.py plan imagery/jobs.json
 python scripts/image_gen.py run imagery/jobs.json --out imagery/generated --yes
 python scripts/place_logo.py scene.png logo/source/lockup.svg --corners "x1,y1 x2,y2 x3,y3 x4,y4" --out mockup.png
 ```
+
+## What changed in v1.4.2
+
+Two fixes and two guards. Each guard catches a defect found in a real book.
+
+- **`system_check.py` reads component measures.** A spacing value off the scale that equals a named component token is no longer a failure: it is listed on its own line, "N values match a component token", with the token names and pages. A component token is a custom property in `tokens.css` outside `--space-*` whose value is one px length, or a name in `brand.json` `spacing.componentTokens` (a token name, or `{name, value}`). A value that matches neither still fails. This fits a book whose rule is "layout takes the steps, components keep their own measures as named tokens". The match is by value, so any spacing that equals a component measure passes, wherever it is used.
+- **`chart_check.py` reads recorded palette exceptions.** `color.chart.<ground>.exceptions` (or `colour.chart`) lists colors allowed on that ground outside the slots, each with a name and a hex. A mark in an exception color passes the palette rule. When it carries the same `data-mark` as its series' own marks, it is part of that series: not a second series for the fill rule, not a second color for the entity rule. Each exception used is printed as a note with its chart and page.
+- **Guard: one version.** `system_check.py` reads version strings (`v1.2`, `Version 1.2`) from the first page, footers, headers and separator pages, and fails when the book states more than one, listing the pages of the minority. `--version-in <selector>` sets where it reads besides the cover. It sits in `system_check.py` because that script already reads every page of the book for the values the book must keep the same everywhere; the version is one more such value. `claims_check.py` compares statements with what the organization publishes, a different source.
+- **Guard: one name, one kind.** `system_check.py` fails when a custom property is declared with values of different kinds (a length in `tokens.css`, a color elsewhere) in `tokens.css`, the stylesheets the book links or its `<style>` blocks. It lists the name, and each file, line and value. Where both declarations apply, the later one wins: an element sized with a length token that a color declaration overrides is drawn at 0 px.
+- **Schema:** `brand.schema.json` documents `spacing.steps`, `spacing.componentTokens` and `color.chart.<ground>.exceptions`.
 
 ## What changed in v1.4.1
 

@@ -1,0 +1,13 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Example chart with a palette exception</title></head>
+<body>
+<section data-page="7">
+<svg viewBox="0 0 100 60" width="200" data-chart="sample" data-ground="dark">
+  <defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#336699" stop-opacity="0.4"/><stop offset="1" stop-color="#336699" stop-opacity="0"/></linearGradient></defs>
+  <line x1="0" y1="60" x2="100" y2="60" stroke="#999999" data-axis/>
+  <path d="M10 60 L30 30 L60 20 L90 10 L90 60 Z" fill="url(#fade)" data-mark="total"/>
+  <polyline points="10,50 30,30" fill="none" stroke="#CC7722" data-mark="total"/>
+  <polyline points="30,30 60,20 90,10" fill="none" stroke="#336699" data-mark="total"/>
+</svg>
+</section>
+</body></html>

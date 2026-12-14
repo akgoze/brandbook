@@ -27,6 +27,11 @@ Checks:
            item's color equals its series' color, and no legend item names a series that is not drawn.
   palette  With --brand: every series color is a slot of color.chart.<ground> (or colour.chart). When
            brand.json has no slots for a chart's ground, the script prints NOT CHECKED for the palette.
+           A recorded exception passes too: color.chart.<ground>.exceptions lists colors the brand
+           allows on that ground outside the slots, each {"name": ..., "hex": ...}. Each exception
+           used is printed as a note with its chart and page. A mark in an exception color that
+           carries the same data-mark as the series' own marks is part of that series: it is not a
+           second series for the fill rule and not a second color for the entity rule.
   vision   Two or more series: neighboring series stay apart for normal, protan, deutan and tritan
            vision (the same measure and thresholds as chart_palette.py; a warning needs direct names).
   decor    Every drawn shape says what it is. A shape with none of the attributes above fails, and so
@@ -134,7 +139,8 @@ class Charts(HTMLParser):
             self.skipped += 1
         elif 'data-chart' in a:
             self.cur = {'name': a['data-chart'] or f'chart {len(self.charts) + 1}', 'n': a.get('data-series'), 'ground': a.get('data-ground'),
-                        'marks': [], 'decor': [], 'bare': [], 'legend': [], 'labels': set(), 'depth': len(self.stack), 'line': self.getpos()[0]}
+                        'marks': [], 'decor': [], 'bare': [], 'legend': [], 'labels': set(), 'depth': len(self.stack), 'line': self.getpos()[0],
+                        'page': next((f['page'] for f in reversed(self.stack) if f.get('page')), None)}
             self.charts.append(self.cur)
         holder = next((f['legend'] for f in reversed(self.stack) if f['legend']), None)
         if 'data-legend-for' in a:
@@ -154,7 +160,8 @@ class Charts(HTMLParser):
                 elif not any(k in a for k in ROLES):
                     self.cur['bare'].append({'line': self.getpos()[0], 'tag': tag})
         if tag not in VOID:
-            self.stack.append({'tag': tag, 'legend': a.get('data-legend'), 'off': off or any(f.get('off') for f in self.stack)})
+            self.stack.append({'tag': tag, 'legend': a.get('data-legend'), 'page': a.get('data-page'),
+                               'off': off or any(f.get('off') for f in self.stack)})
 
     def handle_startendtag(self, tag, attrs):
         self.handle_starttag(tag, attrs)
@@ -193,12 +200,14 @@ def main():
             open(a.md, 'w', encoding='utf-8').write(f'# Charts\n\nNOT RUN: 0 charts read. {why}\n')
         sys.stderr.write(f'chart_check: NOT RUN: 0 charts read. {why}\n')
         sys.exit(2)
-    slots = {}
+    slots, excepts = {}, {}
     if a.brand:
         bj = json.load(open(a.brand, encoding='utf-8'))
         ch = (bj.get('color') or bj.get('colour') or {}).get('chart') or {}
         slots = {g: {norm(s['hex']) for s in v.get('slots', [])} for g, v in ch.items() if isinstance(v, dict)}
-    fails, warns, unchecked = [], [], set()
+        excepts = {g: {norm(e['hex']): e.get('name') or e['hex'] for e in v.get('exceptions', []) if isinstance(e, dict) and e.get('hex')}
+                   for g, v in ch.items() if isinstance(v, dict)}
+    fails, warns, unchecked, used = [], [], set(), []
     for c in p.charts:
         c['legend'] += [it for name, it in p.legends if name == c['name']]
         tag = f'{c["name"]} (line {c["line"]})'
@@ -210,9 +219,20 @@ def main():
         if not c['marks']:
             fails.append(f'{tag}: no data-mark found: tag every bar, segment, wedge, line and dot')
             continue
+        exc = excepts.get(c['ground'] or '', {})
+        own = {}  # series -> colors of its marks outside the exceptions
+        for m in c['marks']:
+            if m['fill'] and m['fill'] not in exc:
+                own.setdefault(m['series'], set()).add(m['fill'])
+        where = f'{c["name"]}' + (f', page {c["page"]}' if c['page'] else '')
         col = {}
         for m in c['marks']:
             f = m['fill']
+            if f in exc:
+                if (exc[f], where) not in [(u[0], u[2]) for u in used]:
+                    used.append((exc[f], f, where))
+                if m['series'] in own:
+                    continue  # part of a series drawn in its own color: not a second series, not a second color
             if f and f.startswith('url(#'):
                 stops = [s for s in p.grad.get(f[5:-1], []) if s]
                 if n >= 2:
@@ -235,7 +255,7 @@ def main():
             for it in c['legend']:
                 if it['series'] not in order:
                     fails.append(f'{tag}: legend: "{it["series"]}" is in the legend and not in the chart')
-                elif it['color'] and first.get(it['series']) and it['color'] != first[it['series']]:
+                elif it['color'] and first.get(it['series']) and it['color'] != first[it['series']] and it['color'] not in exc:
                     fails.append(f'{tag}: legend: "{it["series"]}" is {first[it["series"]]} in the chart and {it["color"]} in the legend')
             for s1, s2 in zip(order, order[1:]):
                 if first.get(s1) and first.get(s2) and first[s1].startswith('#') and first[s2].startswith('#'):
@@ -248,7 +268,7 @@ def main():
             unchecked.add(c['ground'] or '(no data-ground)')
         if c['ground'] and slots.get(c['ground']):
             for s, f in first.items():
-                if f.startswith('#') and f not in slots[c['ground']]:
+                if f.startswith('#') and f not in slots[c['ground']] and f not in exc:
                     fails.append(f'{tag}: palette: "{s}" is {f}, not a slot of color.chart.{c["ground"]}')
         for d in c['decor']:
             if any(touches(d['box'], m['box']) for m in c['marks']):
@@ -256,6 +276,7 @@ def main():
         for b in c['bare']:
             fails.append(f'{tag}: decor: a {b["tag"]} with no role (line {b["line"]}); mark it data-mark, data-axis, data-grid, data-leader or data-decor')
     notes = [f'NOT CHECKED: palette on {g}: brand.json has no color.chart.{g}.slots' for g in sorted(unchecked)]
+    notes += [f'Exception used: {name} {hx} ({where})' for name, hx, where in used]
     if not a.brand:
         notes.append('NOT CHECKED: palette: no --brand given')
     head = f'{len(p.charts)} charts read' + (f'; {p.skipped} wrong-use or off-system charts skipped' if p.skipped else '') + '.'

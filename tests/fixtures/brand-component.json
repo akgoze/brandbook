@@ -1,0 +1,5 @@
+{
+  "name": "Example",
+  "color": {"palette": [{"name": "Ink", "hex": "#111111"}, {"name": "Paper", "hex": "#FAFAFA"}]},
+  "spacing": {"steps": [8, 16], "componentTokens": [{"name": "--chip-gap", "value": "10px"}]}
+}
