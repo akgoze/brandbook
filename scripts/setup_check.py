@@ -13,9 +13,10 @@ so a fresh install fails here until the commands it prints have been run.
 """
 import argparse, importlib.util, json, os, shutil, sys
 
-# (import name, pip name, scripts that need it)
+# (import name, pip name, scripts that import it). tests/test_scripts.py fails when a script imports a
+# package that is not listed here, or when a list names a script that does not import it.
 PACKAGES = [
-    ('playwright', 'playwright', 'layout_check, system_check, claims_check, direction_board, '
+    ('playwright', 'playwright', 'layout_check, system_check, text_contrast, claims_check, direction_board, '
                                  'logo_inspect, place_logo, audit_pdf, share_package'),
     ('cv2', 'opencv-python', 'place_logo, audit_pdf'),
     ('numpy', 'numpy', 'logo_inspect, place_logo'),

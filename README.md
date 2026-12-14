@@ -80,21 +80,18 @@ in Organization settings > Library > Plugins > Add plugins > Upload a file.
 1. Install [Claude Code](https://docs.claude.com/en/docs/claude-code/overview).
 2. Open Claude Code and paste:
    "Install the brandbook skill from https://github.com/slnsenturk-cpu/brandbook and everything it needs."
-
-   Or install it from a terminal with the [skills](https://skills.sh) CLI:
-
-       npx skills add slnsenturk-cpu/brandbook -g
-
-   This copies the skill's files only. At the start of the first job Claude runs
-   `scripts/setup_check.py` and asks before it installs the Python packages, Chromium
-   and poppler the checks need.
 3. Put your logo files in a folder, open Claude Code in that folder and write:
    "Build a brand guideline from the logo files in this folder."
    or "Audit the brand guideline our agency sent: guideline.pdf and the logo folder."
 
-**Or with the skills CLI,** for Claude Code, Cursor and the other coding agents the skills CLI supports:
+**Or with the [skills](https://skills.sh) CLI,** for Claude Code, Cursor and the other coding agents the skills CLI supports:
 
-    npx skills add slnsenturk-cpu/brandbook
+    npx skills add slnsenturk-cpu/brandbook -g
+
+`-g` installs the skill for your user, so it works in every folder you open; without it the
+skill is installed only into the folder you run the command in. The CLI copies the skill's
+files only. At the start of a job the agent runs `scripts/setup_check.py` and asks
+before it installs the Python packages, Chromium and poppler the checks need.
 
 Claude asks everything it needs in one message before it starts.
 
@@ -137,6 +134,15 @@ python scripts/image_gen.py plan imagery/jobs.json
 python scripts/image_gen.py run imagery/jobs.json --out imagery/generated --yes
 python scripts/place_logo.py scene.png logo/source/lockup.svg --corners "x1,y1 x2,y2 x3,y3 x4,y4" --out mockup.png
 ```
+
+## Unreleased
+
+On main, not yet in a release zip; they ship in the next one. From [PR #1](https://github.com/slnsenturk-cpu/brandbook/pull/1) by akgoze.
+
+- **`scripts/setup_check.py`** lists what the other scripts need and is not installed (Python packages, Playwright's Chromium, poppler), with the scripts each item blocks and the commands that install it. A test keeps its lists in line with what each script imports.
+- **`requirements.txt`** names the Python packages the scripts need.
+- **"Check the setup first"** in SKILL.md: the agent runs `setup_check.py` at the start of a job and installs nothing without asking.
+- **Install with the skills CLI:** `npx skills add slnsenturk-cpu/brandbook -g`.
 
 ## What changed in v1.4.3
 

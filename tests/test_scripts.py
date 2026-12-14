@@ -83,6 +83,41 @@ class SetupCheck(unittest.TestCase):
             listed = {line.strip().lower() for line in fh if line.strip() and not line.startswith('#')}
         self.assertEqual(listed, {p[1] for p in setup_check.PACKAGES})
 
+    def test_package_lists_match_the_imports(self):
+        """Every package a script imports is listed for that script, and no list names a script that does not import it."""
+        import ast, importlib.util, sysconfig
+        import setup_check
+        std = sysconfig.get_paths()['stdlib']
+
+        def is_std(m):
+            if m in sys.builtin_module_names:
+                return True
+            spec = importlib.util.find_spec(m)
+            return bool(spec and spec.origin and (spec.origin in ('built-in', 'frozen') or
+                                                  (spec.origin.startswith(std) and 'site-packages' not in spec.origin)))
+
+        local = {f[:-3] for f in os.listdir(SCRIPTS) if f.endswith('.py')}
+        listed = {imp: {x.strip() for x in used.split(',')} for imp, _, used in setup_check.PACKAGES}
+        for f in sorted(os.listdir(SCRIPTS)):
+            name = f[:-3]
+            if not f.endswith('.py') or name == 'setup_check':
+                continue
+            with open(os.path.join(SCRIPTS, f), encoding='utf-8') as fh:
+                tree = ast.parse(fh.read())
+            mods = set()
+            for n in ast.walk(tree):
+                if isinstance(n, ast.Import):
+                    mods |= {x.name.split('.')[0] for x in n.names}
+                elif isinstance(n, ast.ImportFrom) and n.module and n.level == 0:
+                    mods.add(n.module.split('.')[0])
+            imported = {m for m in mods if m not in local and not is_std(m)}
+            for m in imported:
+                self.assertIn(m, listed, f'{f} imports {m}, which setup_check.PACKAGES does not name')
+                self.assertIn(name, listed[m], f'{f} imports {m}, but the {m} entry does not list {name}')
+            for m, users in listed.items():
+                if name in users:
+                    self.assertIn(m, imported, f'the {m} entry lists {name}, which does not import it')
+
     def test_missing_poppler_fails_with_install_command(self):
         tmp = tempfile.mkdtemp()  # an empty folder as PATH: no pdftoppm on it
         try:
