@@ -1,4 +1,4 @@
-"""Tests for the script fixes in v1.4.1 and v1.4.2. Run from the repository root:
+"""Tests for the script fixes in v1.4.1 and v1.4.2, and for setup_check.py. Run from the repository root:
 
   python -m unittest discover tests
 
@@ -66,6 +66,34 @@ class Checksums(unittest.TestCase):
             r = run('checksums.py', 'verify', os.path.join(FIX, 'checksums'), '--file', empty)
             self.assertNotEqual(r.returncode, 0)
             self.assertIn('nothing was verified', r.stderr)
+        finally:
+            shutil.rmtree(tmp)
+
+
+class SetupCheck(unittest.TestCase):
+    def test_missing_package_and_tool_are_found(self):
+        import setup_check
+        self.assertEqual(setup_check.missing_packages([('json', 'json', ''), ('no_such_module_bb', 'nope', '')]),
+                         [('no_such_module_bb', 'nope', '')])
+        self.assertEqual(setup_check.missing_tools([('no-such-tool-bb', '')]), [('no-such-tool-bb', '')])
+
+    def test_requirements_file_lists_every_package(self):
+        import setup_check
+        with open(os.path.join(ROOT, 'requirements.txt')) as fh:
+            listed = {line.strip().lower() for line in fh if line.strip() and not line.startswith('#')}
+        self.assertEqual(listed, {p[1] for p in setup_check.PACKAGES})
+
+    def test_missing_poppler_fails_with_install_command(self):
+        tmp = tempfile.mkdtemp()  # an empty folder as PATH: no pdftoppm on it
+        try:
+            out = os.path.join(tmp, 'setup.json')
+            r = subprocess.run([sys.executable, os.path.join(SCRIPTS, 'setup_check.py'), '--json', out],
+                               capture_output=True, text=True, timeout=180, env={**os.environ, 'PATH': tmp})
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn('MISSING  pdftoppm from poppler', r.stdout)
+            self.assertIn('To install what is missing, run:', r.stdout)
+            with open(out) as fh:
+                self.assertEqual(json.load(fh)['missing_tools'], ['pdftoppm'])
         finally:
             shutil.rmtree(tmp)
 

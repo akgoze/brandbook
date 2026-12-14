@@ -14,6 +14,10 @@ It has two modes:
 | **Build** | There is a logo (final files) and the brand needs a guideline around it | A book in HTML and PDF, a `brand.json` that holds every value, the assets it uses, and the check reports |
 | **Audit** | An agency or designer has delivered a guideline and the client wants to know if it is good enough to accept | A scored report, a page-by-page finding list, and a revision list ready to send to the agency |
 
+## Check the setup first
+
+Run `scripts/setup_check.py` once at the start of a job. An install with `npx skills add` copies the files only, so on a new machine the Python packages, Playwright's Chromium or poppler are often missing, and every check that renders a page would fail later. If it exits 1, put the install commands it prints into the intake message below, with the scripts each missing item blocks, and run them only after the person agrees. In an unattended run, list what is missing under **Assumptions** and say which checks did not run.
+
 ## Start with one intake question round
 
 Before any work, look at what the person already gave (files, links, the request) and ask for everything still missing **in one message**, never piece by piece across the job. Use the question tool (a form or a card) where the session has one, otherwise one short list. Ask only what is missing, and say what happens if it stays missing. Write the questions, and everything else you say to the person, without em dashes: use a period, a comma or a colon.

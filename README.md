@@ -22,6 +22,7 @@ None of these are matters of taste. They can be measured, so the skill measures 
 ```
 brandbook/
 ├── SKILL.md                     the workflow for both modes
+├── requirements.txt             the Python packages the scripts need
 ├── references/
 │   ├── standards.md             the shared standard: logo sizes, header, composition rules,
 │   │                            wrong use, tables, contrast, motion, claims, imagery,
@@ -35,6 +36,7 @@ brandbook/
 │   ├── audit/rubric.md          nine scored areas, 0 to 4, weighted to 100
 │   └── audit/outputs.md         templates for the report, findings and revision request
 ├── scripts/
+│   ├── setup_check.py           what the other scripts need and is not installed, with the commands to install it
 │   ├── contrast.py              WCAG ratio and APCA Lc, for a pair or a whole palette
 │   ├── chart_palette.py         derives chart colors from the brand tokens; checks contrast and color blindness
 │   ├── logo_inspect.py          viewBox, colors, live text, raster inside, whole-pixel sizes; --measure: gap and mark size, dark vs light
@@ -77,6 +79,14 @@ in Organization settings > Library > Plugins > Add plugins > Upload a file.
 1. Install [Claude Code](https://docs.claude.com/en/docs/claude-code/overview).
 2. Open Claude Code and paste:
    "Install the brandbook skill from https://github.com/slnsenturk-cpu/brandbook and everything it needs."
+
+   Or install it from a terminal with the [skills](https://skills.sh) CLI:
+
+       npx skills add slnsenturk-cpu/brandbook -g
+
+   This copies the skill's files only. At the start of the first job Claude runs
+   `scripts/setup_check.py` and asks before it installs the Python packages, Chromium
+   and poppler the checks need.
 3. Put your logo files in a folder, open Claude Code in that folder and write:
    "Build a brand guideline from the logo files in this folder."
    or "Audit the brand guideline our agency sent: guideline.pdf and the logo folder."
@@ -90,8 +100,9 @@ Gemini API key. Claude always asks before spending credits.
 <summary>Manual install (for developers)</summary>
 
     git clone https://github.com/slnsenturk-cpu/brandbook ~/.claude/skills/brandbook
-    pip install playwright opencv-python numpy && python -m playwright install chromium
+    pip install -r ~/.claude/skills/brandbook/requirements.txt && python -m playwright install chromium
     brew install poppler
+    python ~/.claude/skills/brandbook/scripts/setup_check.py   # lists anything still missing
     export OPENAI_API_KEY=...   # or GEMINI_API_KEY, optional
 </details>
 
