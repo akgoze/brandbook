@@ -113,6 +113,13 @@ class LayoutCheck(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn('1 pages, 0 failures', r.stdout)
 
+    def test_caption_row_is_not_a_blank_band(self):
+        r = run('layout_check.py', os.path.join(FIX, 'layout-stage-caption.html'), '--widths', '1280')
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertNotIn('page 1 ', r.stdout)
+        self.assertIn('blank band of 40 px at the bottom', r.stdout)
+        self.assertIn('1 failures', r.stdout)
+
     def test_svg_named_by_its_class(self):
         r = run('layout_check.py', os.path.join(FIX, 'layout-overflow-svg.html'), '--widths', '1280')
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)

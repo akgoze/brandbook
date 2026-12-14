@@ -13,6 +13,7 @@ Reads the data attributes the page template uses:
   data-callout="n" a numbered badge              rule 3: within 80 px of [data-target="n"]
   data-target="n"  what the badge points at
   data-stage       an embedded interface         rule 6: nothing cut, no blank band over 8 px inside its frame
+                   (its parent); space a sibling fills, such as a caption row under it, is not blank
 Also: any element overflowing its page horizontally, and text overflowing its box. The overflow rule
 measures what is visible: an element clipped by an ancestor inside the page (overflow hidden or clip,
 a detail crop, a drawing cut by its frame) is not reported.
@@ -81,12 +82,23 @@ JS = r"""
       if (d > 80) fail(3, `callout ${n} is ${Math.round(d)} px from its target (max 80)`);
     });
     // rule 6: embedded interface shown whole
+    // A band is the empty strip between the frame's edge and the nearest content on that side, measured
+    // across the stage's span: space a sibling of the stage fills (a caption row under it) is not blank.
     page.querySelectorAll('[data-stage]').forEach(st => {
       const frame = st.parentElement, s = r(st), f = r(frame);
       if (s.right > f.right + 1 || s.bottom > f.bottom + 1 || s.left < f.left - 1 || s.top < f.top - 1)
         fail(6, 'embedded interface is cut by its frame');
-      const band = Math.max(f.bottom - s.bottom, s.top - f.top, f.right - s.right, s.left - f.left);
-      if (band > 8) fail(6, `blank band of ${Math.round(band)} px inside the interface frame`);
+      const sibs = [...frame.children].filter(c => c !== st).map(r).filter(b => b.width && b.height);
+      const acrossX = b => b.right > s.left + 1 && b.left < s.right - 1;
+      const acrossY = b => b.bottom > s.top + 1 && b.top < s.bottom - 1;
+      const bands = {
+        bottom: f.bottom - Math.max(s.bottom, ...sibs.filter(acrossX).map(b => b.bottom)),
+        top: Math.min(s.top, ...sibs.filter(acrossX).map(b => b.top)) - f.top,
+        right: f.right - Math.max(s.right, ...sibs.filter(acrossY).map(b => b.right)),
+        left: Math.min(s.left, ...sibs.filter(acrossY).map(b => b.left)) - f.left,
+      };
+      for (const [side, band] of Object.entries(bands))
+        if (band > 8) fail(6, `blank band of ${Math.round(band)} px at the ${side} inside the interface frame`);
     });
     // horizontal overflow of the page
     page.querySelectorAll('*').forEach(el => {

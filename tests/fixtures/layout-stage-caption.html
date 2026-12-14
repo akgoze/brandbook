@@ -1,0 +1,16 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Example stage with caption</title>
+<style>
+body{margin:0;font:14px/20px sans-serif}
+section{width:800px;padding:40px;box-sizing:border-box}
+.frame{width:600px}
+.stage{width:600px;height:300px;background:#ddd}
+.caprow{height:20px;padding-top:4px}
+.loose{width:600px;height:340px}
+</style></head>
+<body>
+<!-- Page 1: a caption row fills the space under the stage inside the same parent: no blank band.
+     Page 2: the same parent with nothing under the stage: a blank band of 40 px at the bottom. -->
+<section data-page="1"><div class="frame"><div class="stage" data-stage></div><div class="caprow">Caption · live in the HTML version</div></div></section>
+<section data-page="2"><div class="loose"><div class="stage" data-stage></div></div></section>
+</body></html>
