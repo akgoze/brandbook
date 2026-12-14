@@ -1,0 +1,16 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Example clipped crops</title>
+<style>
+body{margin:0;font:16px/1.4 sans-serif}
+section{width:800px;padding:40px;box-sizing:border-box}
+.crop{width:300px;height:200px;overflow:hidden}
+.crop-clip{width:300px;height:200px;overflow:clip}
+.wide{width:1400px;height:200px;background:#ccc}
+</style></head>
+<body>
+<!-- Each wide element is cropped on purpose by an ancestor inside the page: nothing is visible past the page. -->
+<section data-page="1">
+  <div class="crop"><div class="wide">detail crop</div></div>
+  <div class="crop-clip"><div><svg class="drawing large" width="1400" height="200"><rect class="part" width="1400" height="200" fill="#999"/></svg></div></div>
+</section>
+</body></html>

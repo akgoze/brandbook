@@ -4,7 +4,7 @@
 Usage:
   contrast.py FG BG                       one pairing, e.g. contrast.py "#050706" "#1BC28A"
   contrast.py --matrix name=#hex ...      every pairing in a palette
-  contrast.py --matrix-from brand.json    every pairing of color.palette in brand.json
+  contrast.py --matrix-from brand.json    every pairing of color.palette (or colour.palette) in brand.json
   add --json to print machine-readable output
 
 WCAG: 4.5 text, 3.0 large text and UI boundaries.
@@ -71,13 +71,13 @@ def row(fg_name, fg, bg_name, bg):
 
 def palette_from_brand(path):
     data = json.load(open(path, encoding='utf-8'))
-    pal = data.get('color', data.get('color', {})).get('palette', [])
+    pal = (data.get('color') or data.get('colour') or {}).get('palette', [])
     out = {}
     for c in pal:
         if isinstance(c, dict) and 'hex' in c:
             out[c.get('name', c['hex'])] = c['hex']
     if not out:
-        sys.exit('no color.palette entries with "name" and "hex" found in ' + path)
+        sys.exit('no color.palette (or colour.palette) entries with "name" and "hex" found in ' + path)
     return out
 
 

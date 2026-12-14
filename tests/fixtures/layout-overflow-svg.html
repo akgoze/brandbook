@@ -1,0 +1,9 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Example overflow</title>
+<style>body{margin:0}section{width:800px;padding:40px;box-sizing:border-box}</style></head>
+<body>
+<!-- An svg that runs past its page with nothing clipping it: one failure, named by its class. -->
+<section data-page="1">
+  <svg class="chart wide" width="1000" height="100"><rect class="bar" width="100" height="100" fill="#999"/></svg>
+</section>
+</body></html>

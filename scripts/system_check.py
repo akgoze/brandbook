@@ -15,6 +15,9 @@ visible element on every page. Each value is compared with the system:
   durations       transition and animation durations: one of the duration tokens
   colors          text, background and border colors: a palette color, at any alpha
 
+A kind for which neither file holds a value is not compared, and the script prints NOT CHECKED with
+what is missing (font sizes are then checked for whole pixels only).
+
 The book's text often says what a value is (hairline 16%, body 14 px). The page
 then uses something else. This check finds those by measuring what renders,
 not what the text claims. A value used on purpose outside the system (a demo of
@@ -196,6 +199,16 @@ def main():
 
     print(f"system: {len(sizes)} sizes, {len(weights)} weights, {len(spacing)} spacing steps, "
           f"{len(durations)} durations, {len(colors)} colors; {len(recs)} elements read")
+    # a kind with no values in the system was not compared: say so, so it is never read as a pass
+    src = (f'neither {a.brand} nor {a.tokens} holds' if a.brand and a.tokens else
+           f'{a.brand or a.tokens} holds no' if (a.brand or a.tokens) else 'no --tokens or --brand given, so no')
+    for found, what, where in ((sizes, 'font sizes against a scale (whole pixels still checked)', 'type.scale with sizePx or a size token'),
+                               (weights, 'font weights', 'type.scale weights or a weight token'),
+                               (spacing, 'spacing', 'spacing.steps or --space-* tokens'),
+                               (durations, 'durations', 'motion.tokens or duration tokens'),
+                               (colors - {(255, 255, 255), (0, 0, 0)}, 'colors', 'color.palette or color tokens')):
+        if not found:
+            print(f"NOT CHECKED: {what}: {src} {where}")
     total = 0
     report = {}
     for kind in sorted(off):

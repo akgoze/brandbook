@@ -1,0 +1,9 @@
+{
+  "name": "Example",
+  "colour": {
+    "palette": [
+      {"name": "Ink", "hex": "#111111"},
+      {"name": "Paper", "hex": "#FAFAFA"}
+    ]
+  }
+}

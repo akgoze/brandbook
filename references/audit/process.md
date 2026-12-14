@@ -36,7 +36,11 @@ Keep findings in a working list as you go, one line each: page, rubric area, sev
 - **Claims:** if the organization has a live site, compare stated facts with it.
 - **Charts and slides:** run `python scripts/chart_palette.py` on the chart colors the book shows, per ground; count the charts without a message title, a source line or labeled values, and the slides whose logo breaks the book's own deck-type rule (or, with no rule, uses the full lockup on every slide).
 
-## 5. Severity
+## 5. A check that read nothing has not run
+
+When a script reads nothing (0 pages, 0 charts, no `rules` list, 0 size tokens, an empty checksum list), report that check under "Not checked" as not run, never as passed, and name what the book's markup or `brand.json` lacks (for example "no element matches `[data-page]`" or "tokens.css has no font-size token"). `layout_check.py` and `chart_check.py` exit 2 in that case and `rules_check.py` stops with a message; `system_check.py` goes on and prints what it read ("0 sizes" means sizes were not checked). Read the counts, not only the exit code.
+
+## 6. Severity
 
 | Severity | Meaning | Example |
 |---|---|---|
@@ -46,10 +50,10 @@ Keep findings in a working list as you go, one line each: page, rubric area, sev
 
 A preference ("I would use a warmer gray") is recorded separately, labeled as a preference, and costs nothing.
 
-## 6. Score
+## 7. Score
 
 Score each area from the findings, using the anchors in `rubric.md`. Write one sentence per area explaining the score, naming the findings that cost points.
 
-## 7. Write the three outputs
+## 8. Write the three outputs
 
 See `outputs.md`. Check that every finding in the revision list is in the page-by-page list, and that every point lost in the report traces to a finding.

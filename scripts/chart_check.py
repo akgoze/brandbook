@@ -32,7 +32,10 @@ Checks:
            does a data-decor shape that touches a mark: a cap on a bar, a rule across a segment or a
            glow over a column reads as data. (Marks drawn as paths are checked by their end points
            only when they are rects, lines or circles; look at path charts yourself.)
-Exit 1 when any check fails.
+A check that reads nothing has not run. When no element carries data-chart the script reads no chart
+and exits 2 with the reason (how many <svg> elements the file holds without the attribute); it never
+reports 0 failures for charts it did not read.
+Exit 0: no failures. Exit 1: failures. Exit 2: no chart read, nothing was checked.
 """
 import argparse, json, os, re, sys
 from html.parser import HTMLParser
@@ -110,9 +113,12 @@ class Charts(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.stack, self.charts, self.cur, self.grad, self.gid, self.legends = [], [], None, {}, None, []
+        self.svgs = 0
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
+        if tag == 'svg':
+            self.svgs += 1
         inside_skip = any(f['tag'] in SKIP_IN for f in self.stack)
         if tag in ('lineargradient', 'radialgradient') and a.get('id'):
             self.gid = a['id']
@@ -167,6 +173,17 @@ def main():
     a = ap.parse_args()
     p = Charts()
     p.feed(open(a.html, encoding='utf-8').read())
+    if not p.charts:
+        if p.svgs:
+            why = (f'{p.svgs} <svg> elements in {a.html}, none carries data-chart. Tag each chart\'s <svg> with '
+                   f'data-chart="<name>" (and data-series, data-ground) and its marks with data-mark.')
+        else:
+            why = (f'no <svg> in {a.html}. Charts drawn as images or canvas cannot be read; draw them as inline '
+                   f'svg with data-chart, or check them by eye and say so.')
+        if a.md:
+            open(a.md, 'w', encoding='utf-8').write(f'# Charts\n\nNOT RUN: 0 charts read. {why}\n')
+        sys.stderr.write(f'chart_check: NOT RUN: 0 charts read. {why}\n')
+        sys.exit(2)
     slots = {}
     if a.brand:
         ch = (json.load(open(a.brand, encoding='utf-8')).get('color') or {}).get('chart') or {}

@@ -53,9 +53,10 @@ brandbook/
 │   ├── direction_board.py       one options board: the same icons from three open sets, illustration samples, photo directions
 │   ├── image_gen.py             generates images with OpenAI or Gemini, or writes the prompts
 │   └── place_logo.py            places the real logo file on a mockup scene, in perspective
-└── assets/
-    ├── template/                page.html and page.css with the data attributes the checks read
-    └── brand.schema.json        the shape of brand.json, the single source of every value
+├── assets/
+│   ├── template/                page.html and page.css with the data attributes the checks read
+│   └── brand.schema.json        the shape of brand.json, the single source of every value
+└── tests/                       a generic fixture and test per script fix (repository only, not in the release zip)
 ```
 
 ## Get started
@@ -103,7 +104,7 @@ python scripts/logo_inspect.py logo/source --heights 24 32 40 48
 python scripts/checksums.py create logo/source
 python scripts/checksums.py verify logo/source
 python scripts/banned_words.py --brand brand.json --dash guidelines.html
-python scripts/layout_check.py guidelines.html --widths 1280 1440 1920
+python scripts/layout_check.py guidelines.html --widths 1280 1440 1920 --pages "[data-page]"
 python scripts/pdf_pages.py guideline.pdf --out audit/pages
 python scripts/system_check.py guidelines.html --tokens tokens.css --brand brand.json
 python scripts/claims_check.py guidelines.html --brand brand.json
@@ -119,6 +120,19 @@ python scripts/image_gen.py plan imagery/jobs.json
 python scripts/image_gen.py run imagery/jobs.json --out imagery/generated --yes
 python scripts/place_logo.py scene.png logo/source/lockup.svg --corners "x1,y1 x2,y2 x3,y3 x4,y4" --out mockup.png
 ```
+
+## What changed in v1.4.1
+
+A check that reads nothing now says so, instead of reporting a pass.
+
+- **`layout_check.py`** takes `--pages <selector>` (like `system_check.py`) for a book whose pages are not marked `data-page`. When the selector finds no page it names the selector and exits 2; it prints how many leads, zones, callouts and stages it read, and which rules went unchecked. The overflow rule measures what is visible: an element cropped by an ancestor inside the page (overflow hidden or clip) is not reported. SVG elements are named by their class. It waits for the page's load event, not network idle, so a book with live embeds no longer times out.
+- **`chart_check.py`** exits 2 with the reason when it reads no chart: how many `<svg>` elements the file holds without `data-chart`, or that there is no inline svg at all.
+- **`checksums.py verify`** compares paths in one form on both sides, so a list written as `./logo.svg` (sha256sum, shasum) or with backslashes matches its files; recorded entries under `_superseded/` are skipped and counted, as on disk; an empty list is an error, not a pass.
+- **`contrast.py --matrix-from`** reads `colour.palette` as well as `color.palette`.
+- **`system_check.py`** prints NOT CHECKED for every kind it has no values for (font sizes, weights, spacing, durations, colors), with what `brand.json` or `tokens.css` lacks.
+- **`audit_pdf.py`**: the highlight's dimming stays on the page image; the card's text is no longer washed out.
+- **Audit process:** a check that read nothing is reported as not run, with what the markup or `brand.json` lacks (`references/audit/process.md`, step 5).
+- **Tests:** `python -m unittest discover tests` runs a generic fixture for each fix (the page tests need Playwright). They live in the repository and are not part of the release zip.
 
 ## What changed in v1.4
 

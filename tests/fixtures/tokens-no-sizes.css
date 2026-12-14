@@ -1,0 +1,2 @@
+/* Color tokens only: no font-size token, so font sizes cannot be checked against a scale. */
+:root{--ink:#111111;--paper:#FAFAFA}

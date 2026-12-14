@@ -82,7 +82,7 @@ code{font-size:8.5pt;background:#f3f3f3;padding:0 2pt}
 .sev{font-size:8pt;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:1pt 5pt;border-radius:2pt;color:#fff}
 .sev.blocker{background:#b3261e}.sev.major{background:#c25e00}.sev.minor{background:#5f6368}
 .meta{color:#666;font-size:8.5pt}
-.shot{position:relative;margin:6pt 0;border:1px solid #ccc}
+.shot{position:relative;margin:6pt 0;border:1px solid #ccc;overflow:hidden}
 .shot img{display:block;width:100%}
 .box{position:absolute;border:2.5px solid #e0261b;box-shadow:0 0 0 2000px rgba(255,255,255,.35)}
 .lab{font-size:8pt;font-weight:700;color:#555;text-transform:uppercase;letter-spacing:.04em;margin-top:5pt}

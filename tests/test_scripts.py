@@ -1,0 +1,203 @@
+"""Tests for the script fixes in v1.4.1. Run from the repository root:
+
+  python -m unittest discover tests
+
+The tests that render pages need Playwright with Chromium; they are skipped without it.
+The audit PDF test also needs the markdown package (pip install markdown).
+"""
+import json, os, shutil, subprocess, sys, tempfile, unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCRIPTS = os.path.join(ROOT, 'scripts')
+FIX = os.path.join(ROOT, 'tests', 'fixtures')
+sys.path.insert(0, SCRIPTS)
+
+try:
+    from playwright.sync_api import sync_playwright  # noqa: F401
+    HAVE_PW = True
+except ImportError:
+    HAVE_PW = False
+try:
+    import markdown  # noqa: F401
+    HAVE_MD = True
+except ImportError:
+    HAVE_MD = False
+
+
+def run(script, *args):
+    return subprocess.run([sys.executable, os.path.join(SCRIPTS, script), *args],
+                          capture_output=True, text=True, timeout=180)
+
+
+class Checksums(unittest.TestCase):
+    def test_dot_slash_paths_match(self):
+        r = run('checksums.py', 'verify', os.path.join(FIX, 'checksums'),
+                '--file', os.path.join(FIX, 'checksums-dot-slash.txt'))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('2 of 2 files unchanged', r.stdout)
+        self.assertNotIn('NEW', r.stdout)
+        self.assertNotIn('MISSING', r.stdout)
+
+    def test_superseded_entries_are_skipped(self):
+        r = run('checksums.py', 'verify', os.path.join(FIX, 'checksums'),
+                '--file', os.path.join(FIX, 'checksums-superseded.txt'))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('2 of 2 files unchanged; 1 recorded entries under _superseded/ skipped', r.stdout)
+        self.assertNotIn('MISSING', r.stdout)
+
+    def test_change_is_still_found(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            folder = os.path.join(tmp, 'logo')
+            shutil.copytree(os.path.join(FIX, 'checksums'), folder)
+            with open(os.path.join(folder, 'sub', 'lockup.svg'), 'a') as fh:
+                fh.write('changed\n')
+            r = run('checksums.py', 'verify', folder, '--file', os.path.join(FIX, 'checksums-dot-slash.txt'))
+            self.assertEqual(r.returncode, 1)
+            self.assertIn('CHANGED  sub/lockup.svg', r.stdout)
+        finally:
+            shutil.rmtree(tmp)
+
+    def test_empty_list_is_not_a_pass(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            empty = os.path.join(tmp, 'empty.txt')
+            open(empty, 'w').close()
+            r = run('checksums.py', 'verify', os.path.join(FIX, 'checksums'), '--file', empty)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn('nothing was verified', r.stderr)
+        finally:
+            shutil.rmtree(tmp)
+
+
+class Contrast(unittest.TestCase):
+    def test_colour_key(self):
+        r = run('contrast.py', '--matrix-from', os.path.join(FIX, 'brand-colour.json'), '--json')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        rows = json.loads(r.stdout)
+        self.assertEqual({(x['fg'], x['bg']) for x in rows}, {('Ink', 'Paper'), ('Paper', 'Ink')})
+
+
+class ChartCheck(unittest.TestCase):
+    def test_untagged_svg_is_not_run(self):
+        r = run('chart_check.py', os.path.join(FIX, 'charts-untagged.html'))
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn('NOT RUN', r.stderr)
+        self.assertIn('none carries data-chart', r.stderr)
+
+    def test_tagged_chart_is_read(self):
+        r = run('chart_check.py', os.path.join(FIX, 'charts-tagged.html'))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('1 charts read', r.stdout)
+
+
+@unittest.skipUnless(HAVE_PW, 'playwright is not installed')
+class LayoutCheck(unittest.TestCase):
+    def test_no_page_is_not_run(self):
+        r = run('layout_check.py', os.path.join(FIX, 'pages-section.html'), '--widths', '1280')
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn('NOT RUN', r.stdout)
+        self.assertIn("'[data-page]'", r.stderr)
+        self.assertNotIn('0 failures', r.stdout)
+
+    def test_pages_option(self):
+        r = run('layout_check.py', os.path.join(FIX, 'pages-section.html'), '--widths', '1280', '--pages', 'section.page')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('2 pages, 0 failures', r.stdout)
+        self.assertIn('1 data-lead', r.stdout)
+        self.assertIn('rule 2 not checked', r.stdout)
+
+
+    def test_clipped_elements_are_not_overflow(self):
+        r = run('layout_check.py', os.path.join(FIX, 'layout-clipped.html'), '--widths', '1280')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('1 pages, 0 failures', r.stdout)
+
+    def test_svg_named_by_its_class(self):
+        r = run('layout_check.py', os.path.join(FIX, 'layout-overflow-svg.html'), '--widths', '1280')
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn('<svg.chart> runs', r.stdout)
+        self.assertNotIn('[object', r.stdout)
+
+
+@unittest.skipUnless(HAVE_PW, 'playwright is not installed')
+class SystemCheck(unittest.TestCase):
+    def test_no_size_tokens_says_not_checked(self):
+        r = run('system_check.py', os.path.join(FIX, 'system-no-sizes.html'),
+                '--tokens', os.path.join(FIX, 'tokens-no-sizes.css'))
+        self.assertIn('NOT CHECKED: font sizes against a scale', r.stdout)
+        self.assertIn('0 sizes', r.stdout)
+
+
+@unittest.skipUnless(HAVE_PW and HAVE_MD, 'playwright or markdown is not installed')
+class AuditPdfHighlight(unittest.TestCase):
+    """The red box dims the page image around it; it must not dim the card's text."""
+
+    def test_text_stays_black(self):
+        import audit_pdf
+        from playwright.sync_api import sync_playwright
+        tmp = tempfile.mkdtemp()
+        try:
+            pages = os.path.join(tmp, 'pages')
+            os.makedirs(pages)
+            with sync_playwright() as p:
+                b = p.chromium.launch()
+                pg = b.new_page(viewport={'width': 800, 'height': 500})
+                pg.set_content('<body style="margin:0;background:#3a6ea5"></body>')
+                pg.screenshot(path=os.path.join(pages, 'p001.png'))
+                with open(os.path.join(FIX, 'audit', 'audit-findings.md'), encoding='utf-8') as fh:
+                    findings = audit_pdf.parse_findings(fh.read())
+                cards = ''.join(audit_pdf.card(f, pages) for f in findings)
+                pg.set_viewport_size({'width': 700, 'height': 2400})
+                pg.set_content(f'<style>{audit_pdf.CSS}</style>{cards}')
+                for i in range(len(findings)):
+                    shot = pg.locator('.shot').nth(i)
+                    self.assertEqual(shot.evaluate('e => getComputedStyle(e).overflow'), 'hidden')
+                    # the evidence and fix text under the image: its darkest pixel must be near black
+                    label = pg.locator('.card').nth(i).locator('.lab').first
+                    png = label.screenshot()
+                    self.assertLess(darkest(png), 120, f'card {i + 1}: label text is washed out')
+                    fix = pg.locator('.card').nth(i).locator('p').last
+                    self.assertLess(darkest(fix.screenshot()), 40, f'card {i + 1}: fix text is washed out')
+                b.close()
+        finally:
+            shutil.rmtree(tmp)
+
+
+def darkest(png_bytes):
+    """Lowest channel value in a PNG, decoded with the standard library only."""
+    import struct, zlib
+    data, pos, idat, w = png_bytes, 8, b'', 0
+    while pos < len(data):
+        n, kind = struct.unpack('>I4s', data[pos:pos + 8])
+        chunk = data[pos + 8:pos + 8 + n]
+        if kind == b'IHDR':
+            w, h, depth, ctype = struct.unpack('>IIBB', chunk[:10])
+            bpp = {2: 3, 6: 4}[ctype]
+        elif kind == b'IDAT':
+            idat += chunk
+        pos += 12 + n
+    raw, stride, prev, low = zlib.decompress(idat), w * bpp, None, 255
+    for y in range(h):
+        f, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for x in range(stride):
+            a = line[x - bpp] if x >= bpp else 0
+            up = prev[x] if prev else 0
+            c = prev[x - bpp] if prev and x >= bpp else 0
+            if f == 1:
+                line[x] = (line[x] + a) & 255
+            elif f == 2:
+                line[x] = (line[x] + up) & 255
+            elif f == 3:
+                line[x] = (line[x] + (a + up) // 2) & 255
+            elif f == 4:
+                pa, pb, pc = abs(up - c), abs(a - c), abs(a + up - 2 * c)
+                line[x] = (line[x] + (a if pa <= pb and pa <= pc else up if pb <= pc else c)) & 255
+        prev = line
+        for x in range(0, stride, bpp):
+            low = min(low, line[x], line[x + 1], line[x + 2])
+    return low
+
+
+if __name__ == '__main__':
+    unittest.main()
